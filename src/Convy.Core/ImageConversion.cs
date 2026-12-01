@@ -75,6 +75,8 @@ public static class ImageConversion
             var work = image;
             if (step > 0)
             {
+                // Auflösung nur bei großen Originalen als letzter Ausweg verringern; bei winzigen Dateien lohnt der Qualitätsverlust nicht.
+                if (sourceBytes < 200_000) break;
                 scale *= 0.85;
                 var w = Math.Max(16, (int)Math.Round(image.Width * scale));
                 var h = Math.Max(16, (int)Math.Round(image.Height * scale));
