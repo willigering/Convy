@@ -39,7 +39,7 @@ internal static class FileLocator
                 }
             }
 
-            if (role == WindowRole.Explorer)
+            if (role == WindowRole.Explorer && name is not null && rect is not null)
             {
                 var selected = TryGetSingleSelectedFile(hwnd);
                 if (selected is not null)
@@ -82,8 +82,22 @@ internal static class FileLocator
         {
             var el = AutomationElement.FromPoint(new System.Windows.Point(x, y));
             if (el is null) return;
-            name = CleanAutomationName(el.Current.Name);
-            var br = el.Current.BoundingRectangle;
+            // Explorer may return the label, thumbnail or a details cell instead of
+            // the file row. Resolve the enclosing item before reading its name/bounds.
+            AutomationElement? item = null;
+            for (var depth = 0; el is not null && depth < 10; depth++)
+            {
+                var type = el.Current.ControlType;
+                if (type == ControlType.ListItem || type == ControlType.DataItem)
+                {
+                    item = el;
+                    break;
+                }
+                el = TreeWalker.ControlViewWalker.GetParent(el);
+            }
+            if (item is null) return;
+            name = CleanAutomationName(item.Current.Name);
+            var br = item.Current.BoundingRectangle;
             if (!br.IsEmpty && br.Width > 1 && br.Height > 1)
                 rect = new RectD(br.X, br.Y, br.Width, br.Height);
         }

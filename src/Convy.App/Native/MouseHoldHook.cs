@@ -45,6 +45,7 @@ internal sealed class MouseHoldHook : IDisposable
     public event Action<int, int>? HoldReached;
     public event Action? EscapePressed;
     public event Action? ClickOutside;
+    public event Action<int, int>? MenuClick;
 
     public int DragThresholdX { get; }
     public int DragThresholdY { get; }
@@ -151,7 +152,8 @@ internal sealed class MouseHoldHook : IDisposable
                         _dispatcher.BeginInvoke(() =>
                         {
                             var onMenu = !isRight && (IsPointOnMenu?.Invoke(x, y) ?? false);
-                            if (!onMenu) ClickOutside?.Invoke();
+                            if (onMenu) MenuClick?.Invoke(x, y);
+                            else ClickOutside?.Invoke();
                         });
                     }
                 }
@@ -240,6 +242,7 @@ internal sealed class MouseHoldHook : IDisposable
     /// </summary>
     public void NotifyMenuOpened()
     {
+        if (_menuOpen) return;
         CancelHold();
         _menuOpen = true;
         if (_leftDown)

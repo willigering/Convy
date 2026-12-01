@@ -59,6 +59,8 @@ internal sealed class RadialMenuWindow : Window
         _hoverTick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
         _hoverTick.Tick += (_, _) =>
         {
+            if (!_forceLocked && NativeMethods.GetCursorPos(out var cursor))
+                TrackPhysical(cursor.X, cursor.Y);
             _hover.Tick(Now());
             if (!_forceLocked) RebuildIfChanged();
         };
@@ -73,11 +75,6 @@ internal sealed class RadialMenuWindow : Window
         };
         MouseMove += OnMouseMove;
         MouseLeftButtonDown += OnMouseDown;
-        MouseLeave += (_, _) =>
-        {
-            if (_forceLocked) return;
-            _hover.MoveTo(HoverTarget.Empty, Now());
-        };
         MouseLeftButtonUp += OnMouseUp;
         KeyDown += (_, e) =>
         {
@@ -153,6 +150,28 @@ internal sealed class RadialMenuWindow : Window
         return target.Kind != HoverTargetKind.None;
     }
 
+    // Track physical input independently of Explorer's mouse capture. WPF window events
+    // alone are unreliable after a long hold on a shell item, especially during drag detection.
+    public void TrackPhysical(int x, int y)
+    {
+        if (_forceLocked || _layout is null) return;
+        TrackLocal(PointFromScreen(new Point(x, y)));
+    }
+
+    void TrackLocal(Point p)
+    {
+        if (_forceLocked || _layout is null) return;
+        _hover.MoveTo(_layout.HitTest(_work.X + p.X, _work.Y + p.Y), Now());
+        RebuildIfChanged();
+    }
+
+    public void ClickPhysical(int x, int y)
+    {
+        var p = PointFromScreen(new Point(x, y));
+        TrackLocal(p);
+        TryChooseProfile(p);
+    }
+
     IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (msg == NativeMethods.WM_MOUSEACTIVATE)
@@ -165,11 +184,7 @@ internal sealed class RadialMenuWindow : Window
 
     void OnMouseMove(object sender, MouseEventArgs e)
     {
-        if (_forceLocked || _layout is null) return;
-        var p = e.GetPosition(this);
-        var target = _layout.HitTest(_work.X + p.X, _work.Y + p.Y);
-        _hover.MoveTo(target, Now());
-        RebuildIfChanged();
+        TrackLocal(e.GetPosition(this));
     }
 
     /// <summary>Zeichnet nur neu, wenn sich Zweig, Hover oder Mediendaten wirklich geändert haben.</summary>

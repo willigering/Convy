@@ -119,6 +119,10 @@ public partial class App : Application
         _hook.HoldReached += OnHoldReached;
         _hook.EscapePressed += CloseMenu;
         _hook.ClickOutside += CloseMenu;
+        _hook.MenuClick += (x, y) =>
+        {
+            if (_menu is { IsVisible: true } menu) menu.ClickPhysical(x, y);
+        };
         _hook.Start();
         Log.Info($"Convy {Version} gestartet. Haltezeit={_settings.HoldMilliseconds} ms portable={AppPaths.IsPortable} Hook={_hook.IsRunning} Windows={Environment.OSVersion.Version}");
         if (!_hook.IsRunning)
@@ -209,7 +213,6 @@ public partial class App : Application
             : RectD.FromCenter(cursorX * scale, cursorY * scale, 64, 80);
 
         OpenMenu(path, center, work, drawPlaceholder: false);
-        _hook?.NotifyMenuOpened();
     }
 
     void OpenMenuForFile(string path, bool centered)
@@ -532,8 +535,9 @@ public partial class App : Application
             });
             var ok = layout.Categories.Count == 3 && layout.Formats.Count == 3 && layout.Profiles.Count == 2
                      && layout.OverlayBounds.IsFullyInside(layout.WorkArea);
+            var interactionReport = ok ? InteractionSelfTest.Run() : "";
             File.WriteAllText(path, ok
-                ? $"Convy {Version} Selbsttest: in Ordnung.\r\nKategorien, Layout und Schätzung sind bereit.\r\n"
+                ? $"Convy {Version} Selbsttest: in Ordnung.\r\nKategorien, Layout und Schätzung sind bereit.\r\n" + interactionReport
                 : $"Convy {Version} Selbsttest: Layoutfehler.\r\n");
             Environment.ExitCode = ok ? 0 : 2;
         }

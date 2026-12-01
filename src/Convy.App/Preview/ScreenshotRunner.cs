@@ -110,6 +110,30 @@ internal static class ScreenshotRunner
         settings.Show();
         Pump();
         CaptureComposite(host, settings, Path.Combine(outputDirectory, "04-einstellungen.png"), (int)w, (int)h);
+        for (var page = 1; page < 4; page++)
+        {
+            settings.SelectPage(page);
+            Pump();
+            CaptureComposite(host, settings, Path.Combine(outputDirectory, $"06-einstellungen-{page}.png"), (int)w, (int)h);
+        }
+        settings.SelectPage(0);
+        using (var tray = new TrayService())
+        {
+            var popup = tray.CreateMenu();
+            popup.PlacementTarget = host;
+            popup.Placement = System.Windows.Controls.Primitives.PlacementMode.Center;
+            popup.IsOpen = true;
+            Pump();
+            popup.UpdateLayout();
+            var bitmap = new RenderTargetBitmap((int)Math.Ceiling(popup.ActualWidth),
+                (int)Math.Ceiling(popup.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(popup);
+            var png = new PngBitmapEncoder();
+            png.Frames.Add(BitmapFrame.Create(bitmap));
+            using (var stream = File.Create(Path.Combine(outputDirectory, "07-tray-menu.png"))) png.Save(stream);
+            popup.IsOpen = false;
+        }
+
 
         if (stayOpen)
         {
