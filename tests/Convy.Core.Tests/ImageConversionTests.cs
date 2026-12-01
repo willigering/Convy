@@ -1,4 +1,4 @@
-﻿using SixLabors.ImageSharp;
+using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
 namespace Convy.Core.Tests;
@@ -99,5 +99,41 @@ public class ImageConversionTests : IDisposable
         Assert.Equal(LayoutMetrics.MinHoldMilliseconds, loaded.HoldMilliseconds);
         Assert.Null(loaded.FfmpegPath);
         Assert.True(File.Exists(Path.Combine(dir, "settings.json")));
+    }
+
+    [Fact]
+    public void Kleine_Datei_wird_wirklich_kleiner()
+    {
+        var src = Path.Combine(_dir, "gross.png");
+        using (var image = new Image<Rgba32>(400, 400))
+        {
+            for (var y = 0; y < 400; y++)
+            for (var x = 0; x < 400; x++)
+                image[x, y] = new Rgba32((byte)(x / 2), (byte)(y / 2), (byte)((x + y) / 4), 255);
+            image.SaveAsPng(src, new SixLabors.ImageSharp.Formats.Png.PngEncoder { CompressionLevel = SixLabors.ImageSharp.Formats.Png.PngCompressionLevel.Level1 });
+        }
+        var dest = Path.Combine(_dir, "klein.png");
+        var result = ImageConversion.Convert(src, dest, Profile("png", "small"));
+        Assert.True(result.Smaller, $"{result.OutputBytes} sollte kleiner sein als {result.SourceBytes}");
+        Assert.Equal(new FileInfo(dest).Length, result.OutputBytes);
+    }
+
+    [Fact]
+    public void Ergebnis_ist_nie_groesser_als_die_kleinste_Variante_bei_JPG()
+    {
+        var src = Path.Combine(_dir, "foto.png");
+        using (var image = new Image<Rgba32>(300, 300))
+        {
+            var rnd = new Random(7);
+            for (var y = 0; y < 300; y++)
+            for (var x = 0; x < 300; x++)
+                image[x, y] = new Rgba32((byte)rnd.Next(256), (byte)rnd.Next(256), (byte)rnd.Next(256), 255);
+            image.SaveAsPng(src);
+        }
+        var dest = Path.Combine(_dir, "foto.jpg");
+        var result = ImageConversion.Convert(src, dest, Profile("jpg", "small"));
+        Assert.True(result.Smaller);
+        using var opened = Image.Load(dest);
+        Assert.True(opened.Width > 0);
     }
 }

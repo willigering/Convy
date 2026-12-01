@@ -1,10 +1,6 @@
-## Convy 0.2.1
+## Convy 0.2.2
 
 **Behoben**
-- Das Menü ist deutlich flüssiger: Es wird nur noch neu gezeichnet, wenn sich wirklich etwas ändert, und die Schatten der ruhenden Kacheln fallen weg.
-- Ein Klick auf ein Profil wird jetzt schon beim Drücken erkannt und geht nicht mehr verloren.
-- Das „Loslassen“ nach dem Öffnen wird nur noch kurz nach dem Öffnen verschluckt, nie mehr ein späterer Klick.
-- Die Analyse der Datei (ffprobe) blockiert die Oberfläche nicht mehr.
-- Das Log (`convy.log`) hält jetzt fest, welches Profil gewählt wurde.
-
-Alles andere wie in 0.2.0: Glas-Kacheln, Speichern neben dem Original mit Vermerk im Namen, Auto-Update, Autostart.
+- **Kleine Dateien werden jetzt wirklich kleiner.** Bei JPG, PNG und WebP in den Profilen „Kleine Datei“ und „Ausgewogen“ probiert Convy Qualität, Farbpalette und Auflösung durch, bis die Datei mindestens 10 % kleiner als das Original ist. Vorher konnte ein kleines Bild größer werden.
+- Wird ein Bild trotzdem nicht kleiner (weil es schon extrem kompakt ist), sagt Convy das ehrlich im Fortschrittsfenster, statt eine größere Datei als Erfolg zu melden.
+- „Kleine Datei“ begrenzt Bilder jetzt auf 1600 px Kantenlänge, gedacht zum Speichern und Versenden.

@@ -181,15 +181,23 @@ internal sealed class ConversionService
     async Task ConvertImageAsync(ConversionPlan plan, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
     {
         progress.Report(new ConversionProgress { Status = "Bild wird umgewandelt …", Fraction = 0.1 });
-        await Task.Run(() => ImageConversion.Convert(plan.SourcePath, plan.OutputPath, plan.Profile, cancellationToken), cancellationToken).ConfigureAwait(false);
+        var result = await Task.Run(() => ImageConversion.Convert(plan.SourcePath, plan.OutputPath, plan.Profile, cancellationToken), cancellationToken).ConfigureAwait(false);
         if (!File.Exists(plan.OutputPath)) throw new InvalidOperationException("Die Bilddatei konnte nicht geschrieben werden.");
         var length = new FileInfo(plan.OutputPath).Length;
+        var status = "Fertig – " + SizeFormatter.FormatBytes(length);
+        if (plan.Profile.Settings.SmartShrink)
+        {
+            status += result.Smaller
+                ? $" (Original {SizeFormatter.FormatBytes(result.SourceBytes)}, {result.SavedFraction * 100:0} % gespart)"
+                : $" – das Original ({SizeFormatter.FormatBytes(result.SourceBytes)}) war schon sehr klein, mehr geht ohne sichtbaren Verlust nicht";
+        }
+        Log.Info($"Bild umgewandelt: {result.SourceBytes} → {length} Bytes ({plan.Format.Id}/{plan.Profile.Id})");
         progress.Report(new ConversionProgress
         {
             Fraction = 1,
             Finished = true,
             BytesWritten = length,
-            Status = "Fertig – " + SizeFormatter.FormatBytes(length)
+            Status = status
         });
     }
 

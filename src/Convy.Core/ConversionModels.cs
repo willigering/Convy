@@ -1,4 +1,4 @@
-﻿namespace Convy.Core;
+namespace Convy.Core;
 
 /// <summary>Kodierparameter für ein Qualitätsprofil. Nicht gesetzte Felder bleiben unberührt.</summary>
 public sealed class EncoderSettings
@@ -21,6 +21,9 @@ public sealed class EncoderSettings
     public int? MaxImageEdge { get; init; }
     public int[]? IcoSizes { get; init; }
     public int? PngCompression { get; init; }
+
+    /// <summary>Probiert Qualität, Farbpalette und Auflösung durch, bis die Datei wirklich kleiner als das Original ist.</summary>
+    public bool SmartShrink { get; init; }
 
     public bool ExportFrame { get; init; }
     public double? FrameAtSeconds { get; init; }

@@ -1,4 +1,4 @@
-﻿namespace Convy.Core;
+namespace Convy.Core;
 
 /// <summary>Liefert nur sinnvolle Zielformate und Qualitätsprofile je Dateityp und Kategorie.</summary>
 public static class ConversionCatalog
@@ -97,18 +97,18 @@ public static class ConversionCatalog
         new("png", "PNG", ".png", CategoryKind.Image,
         [
             P("high", "Hohe Qualität", null, false, new EncoderSettings { PngCompression = 2 }),
-            P("small", "Kleine Datei", "max. 1920 px", true, new EncoderSettings { PngCompression = 9, MaxImageEdge = 1920 }),
+            P("small", "Kleine Datei", "max. 1600 px", true, new EncoderSettings { PngCompression = 9, MaxImageEdge = 1600, SmartShrink = true }),
         ]),
         new("jpg", "JPG", ".jpg", CategoryKind.Image,
         [
             P("high", "Hohe Qualität", null, false, new EncoderSettings { ImageQuality = 95 }),
-            P("balanced", "Ausgewogen", "85 % Qualität", true, new EncoderSettings { ImageQuality = 85 }),
-            P("small", "Kleine Datei", "75 % Qualität", true, new EncoderSettings { ImageQuality = 75, MaxImageEdge = 1920 }),
+            P("balanced", "Ausgewogen", "85 % Qualität", true, new EncoderSettings { ImageQuality = 85, MaxImageEdge = 2560, SmartShrink = true }),
+            P("small", "Kleine Datei", "max. 1600 px", true, new EncoderSettings { ImageQuality = 70, MaxImageEdge = 1600, SmartShrink = true }),
         ]),
         new("webp", "WebP", ".webp", CategoryKind.Image,
         [
             P("high", "Hohe Qualität", null, false, new EncoderSettings { ImageQuality = 95 }),
-            P("small", "Kleine Datei", "75 % Qualität", true, new EncoderSettings { ImageQuality = 75, MaxImageEdge = 1920 }),
+            P("small", "Kleine Datei", "max. 1600 px", true, new EncoderSettings { ImageQuality = 70, MaxImageEdge = 1600, SmartShrink = true }),
         ]),
         new("bmp", "BMP", ".bmp", CategoryKind.Image,
         [
