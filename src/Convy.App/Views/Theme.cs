@@ -55,19 +55,30 @@ internal static class Theme
         var shape = new RectangleGeometry(new Rect(0, 0, w, h), radius, radius);
         group.Children.Add(new GeometryDrawing(baseFill, null, shape));
 
-        var shade = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
-        shade.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0x2A, 0x6A, 0xB0), 0));
-        shade.GradientStops.Add(new GradientStop(Color.FromArgb(deep ? (byte)0x58 : (byte)0x3A, 0x2A, 0x6A, 0xB0), 1));
-        shade.Freeze();
-        group.Children.Add(new GeometryDrawing(shade, null, new RectangleGeometry(new Rect(0, h * 0.45, w, h * 0.55), radius, radius)));
+        // Continuous reflections avoid a hard horizontal seam through the glass.
+        var shade = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
+        shade.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0x10, 0x25, 0x40), 0));
+        shade.GradientStops.Add(new GradientStop(Color.FromArgb(deep ? (byte)0x48 : (byte)0x30, 0x10, 0x25, 0x40), 1));
+        group.Children.Add(new GeometryDrawing(shade, null, shape));
 
-        var shine = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
-        shine.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(0xFF * Math.Clamp(gloss, 0, 1) * 0.62), 0xFF, 0xFF, 0xFF), 0));
-        shine.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(0xFF * Math.Clamp(gloss, 0, 1) * 0.04), 0xFF, 0xFF, 0xFF), 1));
-        shine.Freeze();
-        var inset = Math.Min(2.5, Math.Min(w, h) / 10);
-        group.Children.Add(new GeometryDrawing(shine, null,
-            new RectangleGeometry(new Rect(inset, inset, Math.Max(1, w - 2 * inset), Math.Max(1, h * 0.46)), Math.Max(1, radius - inset), Math.Max(1, radius - inset))));
+        var shine = new RadialGradientBrush
+        {
+            Center = new Point(0.18, 0),
+            GradientOrigin = new Point(0.12, 0),
+            RadiusX = 1.15,
+            RadiusY = 0.85
+        };
+        shine.GradientStops.Add(new GradientStop(Color.FromArgb(
+            (byte)(255 * Math.Clamp(gloss, 0, 1) * 0.42), 255, 255, 255), 0));
+        shine.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 1));
+        group.Children.Add(new GeometryDrawing(shine, null, shape));
+
+        var inset = 2.5;
+        var inner = new RectangleGeometry(
+            new Rect(inset, inset, Math.Max(1, w - inset * 2), Math.Max(1, h - inset * 2)),
+            Math.Max(1, radius - inset), Math.Max(1, radius - inset));
+        group.Children.Add(new GeometryDrawing(null,
+            new Pen(new SolidColorBrush(Color.FromArgb(0x28, 255, 255, 255)), 0.7), inner));
         group.Freeze();
 
         var brush = new DrawingBrush(group)
@@ -82,24 +93,14 @@ internal static class Theme
         return brush;
     }
 
-    /// <summary>Glänzende, leicht erhabene Schaltfläche (harte Kante in der Mitte wie bei Aqua-Glas).</summary>
+    /// <summary>Ruhiger Glasverlauf ohne harte Mittelkante.</summary>
     public static Brush GlossyButtonFill(bool accent)
     {
         var b = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
-        if (accent)
-        {
-            b.GradientStops.Add(new GradientStop(Color.FromArgb(0xE0, 0xC4, 0xE6, 0xFF), 0));
-            b.GradientStops.Add(new GradientStop(Color.FromArgb(0xC8, 0x8C, 0xCB, 0xF8), 0.49));
-            b.GradientStops.Add(new GradientStop(Color.FromArgb(0xC8, 0x5A, 0xA6, 0xE8), 0.5));
-            b.GradientStops.Add(new GradientStop(Color.FromArgb(0xD0, 0x86, 0xC6, 0xF8), 1));
-        }
-        else
-        {
-            b.GradientStops.Add(new GradientStop(Color.FromArgb(0x78, 0xE2, 0xF3, 0xFF), 0));
-            b.GradientStops.Add(new GradientStop(Color.FromArgb(0x40, 0xB4, 0xDC, 0xFA), 0.49));
-            b.GradientStops.Add(new GradientStop(Color.FromArgb(0x38, 0x7C, 0xB8, 0xEA), 0.5));
-            b.GradientStops.Add(new GradientStop(Color.FromArgb(0x50, 0xA6, 0xD2, 0xF5), 1));
-        }
+        b.GradientStops.Add(new GradientStop(
+            Color.FromArgb(accent ? (byte)0xB0 : (byte)0x68, 0xB9, 0xD6, 0xED), 0));
+        b.GradientStops.Add(new GradientStop(
+            Color.FromArgb(accent ? (byte)0xB8 : (byte)0x78, 0x42, 0x67, 0x89), 1));
         b.Freeze();
         return b;
     }
@@ -122,9 +123,9 @@ internal static class Theme
             EndPoint = new Point(0.5, 1)
         };
         // Klares Glas mit minimal hellblauem Hauch: oben etwas heller (Glanz), unten fast durchsichtig.
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x52, 0xD8, 0xEF, 0xFF), 0));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x26, 0xB4, 0xDC, 0xFA), 0.5));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x30, 0xA6, 0xD2, 0xF5), 1));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x78, 0x92, 0xAB, 0xC0), 0));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x70, 0x30, 0x47, 0x60), 0.5));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x88, 0x22, 0x36, 0x50), 1));
         brush.Freeze();
         return brush;
     }
@@ -158,9 +159,9 @@ internal static class Theme
             StartPoint = new Point(0.5, 0),
             EndPoint = new Point(0.5, 1)
         };
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x9C, 0xB4, 0xE2, 0xFF), 0));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x70, 0x7C, 0xC4, 0xF5), 0.5));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x80, 0x5C, 0xAE, 0xEE), 1));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xAC, 0xB4, 0xD7, 0xEF), 0));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x90, 0x50, 0x87, 0xB0), 0.5));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xA0, 0x31, 0x59, 0x7D), 1));
         brush.Freeze();
         return brush;
     }
