@@ -83,10 +83,10 @@ public class ImageConversionTests : IDisposable
             image.SaveAsPng(path);
         }
         var dest = Path.Combine(_dir, "klein.jpg");
-        ImageConversion.Convert(path, dest, Profile("jpg", "small")); // max 1920
+        ImageConversion.Convert(path, dest, Profile("jpg", "small")); // max 1600
         using var opened = Image.Load(dest);
-        Assert.Equal(1920, opened.Width);
-        Assert.Equal(960, opened.Height);
+        Assert.Equal(1600, opened.Width);
+        Assert.Equal(800, opened.Height);
     }
 
     [Fact]
