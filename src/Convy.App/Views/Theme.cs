@@ -10,20 +10,20 @@ internal static class Theme
 {
     public static readonly FontFamily Inter = new("Segoe UI Variable Text, Segoe UI");
 
-    public static readonly Color Lilac = Color.FromRgb(0xA7, 0x8B, 0xFA);
-    public static readonly Color LilacDeep = Color.FromRgb(0x8B, 0x6C, 0xF0);
-    public static readonly Color LilacBorder = Color.FromRgb(0xD3, 0xC6, 0xF7);
-    public static readonly Color EstimateText = Color.FromRgb(0xF2, 0xF0, 0xF7);
-    public static readonly Color TagText = Color.FromRgb(0xD3, 0xC6, 0xF7);
-    public static readonly Color SelectionFill = Color.FromArgb(0x55, 0x4C, 0xC2, 0xFF);
-    public static readonly Color SelectionBorder = Color.FromRgb(0x7D, 0xC8, 0xF5);
+    public static readonly Color Lilac = Color.FromRgb(0x86, 0xDD, 0xCC);
+    public static readonly Color LilacDeep = Color.FromRgb(0x2C, 0x82, 0x7A);
+    public static readonly Color LilacBorder = Color.FromRgb(0xC2, 0xED, 0xE2);
+    public static readonly Color EstimateText = Color.FromRgb(0xEF, 0xF6, 0xF4);
+    public static readonly Color TagText = Color.FromRgb(0xC2, 0xED, 0xE2);
+    public static readonly Color SelectionFill = Color.FromArgb(0x55, 0x44, 0xAD, 0x9C);
+    public static readonly Color SelectionBorder = Color.FromRgb(0x86, 0xDD, 0xCC);
 
     public static readonly Brush LilacBrush = new SolidColorBrush(Lilac);
     public static readonly Brush LilacBorderBrush = new SolidColorBrush(LilacBorder);
     public static readonly Brush EstimateBrush = new SolidColorBrush(EstimateText);
     public static readonly Brush TagBrush = new SolidColorBrush(TagText);
     public static readonly Brush WhiteBrush = Brushes.White;
-    public static readonly Brush MuteBrush = new SolidColorBrush(Color.FromRgb(0xA9, 0xA4, 0xB8));
+    public static readonly Brush MuteBrush = new SolidColorBrush(Color.FromRgb(0xA8, 0xBA, 0xB8));
 
     public static readonly Brush InactiveBorder = new SolidColorBrush(Color.FromArgb(0xA6, 0xEA, 0xF7, 0xFF));
     public static readonly Brush SubtleBorder = new SolidColorBrush(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF));
@@ -39,8 +39,8 @@ internal static class Theme
     {
         var b = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
         b.GradientStops.Add(new GradientStop(Color.FromArgb(active ? (byte)0xFF : (byte)0xE8, 0xFF, 0xFF, 0xFF), 0));
-        b.GradientStops.Add(new GradientStop(Color.FromArgb(0x55, 0xBE, 0xE3, 0xFF), 0.5));
-        b.GradientStops.Add(new GradientStop(Color.FromArgb(active ? (byte)0xB0 : (byte)0x90, 0xD3, 0xC6, 0xF7), 1));
+        b.GradientStops.Add(new GradientStop(Color.FromArgb(0x55, 0xBE, 0xE8, 0xDE), 0.5));
+        b.GradientStops.Add(new GradientStop(Color.FromArgb(active ? (byte)0xB0 : (byte)0x90, 0xC2, 0xED, 0xE2), 1));
         b.Freeze();
         return b;
     }
@@ -57,8 +57,8 @@ internal static class Theme
 
         // Continuous reflections avoid a hard horizontal seam through the glass.
         var shade = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
-        shade.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0x10, 0x25, 0x40), 0));
-        shade.GradientStops.Add(new GradientStop(Color.FromArgb(deep ? (byte)0x48 : (byte)0x30, 0x10, 0x25, 0x40), 1));
+        shade.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0x10, 0x25, 0x24), 0));
+        shade.GradientStops.Add(new GradientStop(Color.FromArgb(deep ? (byte)0x48 : (byte)0x30, 0x10, 0x25, 0x24), 1));
         group.Children.Add(new GeometryDrawing(shade, null, shape));
 
         var shine = new RadialGradientBrush
@@ -107,7 +107,7 @@ internal static class Theme
 
     public static DropShadowEffect WindowShadow() => new()
     {
-        Color = Color.FromRgb(0x08, 0x1C, 0x36),
+        Color = Color.FromRgb(0x08, 0x16, 0x17),
         BlurRadius = 26,
         ShadowDepth = 6,
         Direction = 270,
@@ -122,10 +122,10 @@ internal static class Theme
             StartPoint = new Point(0.5, 0),
             EndPoint = new Point(0.5, 1)
         };
-        // Klares Glas mit minimal hellblauem Hauch: oben etwas heller (Glanz), unten fast durchsichtig.
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xC0, 0x50, 0x47, 0x65), 0));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xC0, 0x25, 0x21, 0x2F), 0.5));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xD0, 0x1E, 0x1B, 0x26), 1));
+        // Getöntes Graphitglas mit sanftem Petrolhauch: oben etwas heller (Glanz), unten fast durchsichtig.
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xC0, 0x42, 0x61, 0x60), 0));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xC0, 0x24, 0x30, 0x33), 0.5));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xD0, 0x1C, 0x25, 0x27), 1));
         brush.Freeze();
         return brush;
     }
@@ -159,16 +159,16 @@ internal static class Theme
             StartPoint = new Point(0.5, 0),
             EndPoint = new Point(0.5, 1)
         };
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xD0, 0xA7, 0x8B, 0xFA), 0));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xD0, 0x63, 0x4E, 0x91), 0.5));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xE0, 0x2A, 0x23, 0x40), 1));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xD0, 0x86, 0xDD, 0xCC), 0));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xD0, 0x32, 0x6F, 0x68), 0.5));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xE0, 0x16, 0x3F, 0x3D), 1));
         brush.Freeze();
         return brush;
     }
 
     public static DropShadowEffect IdleShadow() => new()
     {
-        Color = Color.FromRgb(0x14, 0x34, 0x58),
+        Color = Color.FromRgb(0x14, 0x2A, 0x29),
         BlurRadius = 16,
         ShadowDepth = 3,
         Direction = 270,
