@@ -103,7 +103,7 @@ internal sealed class SettingsWindow : GlassWindowBase
             Persist();
         };
         stack.Children.Add(_customNote);
-        stack.Children.Add(Radio("note", "Kein Vermerk (bei gleichem Namen wird „ (2)“ angehängt)", settings.NameNote == NameNoteMode.None, () => _settings.NameNote = NameNoteMode.None));
+        stack.Children.Add(Radio("note", "Kein Vermerk", settings.NameNote == NameNoteMode.None, () => _settings.NameNote = NameNoteMode.None));
         _example = BodyText("");
         _example.Margin = new Thickness(24, 4, 0, 0);
         _example.Foreground = Theme.TagBrush;
