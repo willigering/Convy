@@ -1,3 +1,8 @@
+## Convy 0.4.1
+
+- Robusterer Start: Fehler beim Start erscheinen als Meldung statt still zu verschwinden.
+- Läuft noch eine alte Instanz (z. B. nach einem Update), bietet Convy an, sie zu beenden und neu zu starten.
+
 ## Convy 0.4.0
 
 - Eigene Farbwelt in Graphit, Petrol und Mint.

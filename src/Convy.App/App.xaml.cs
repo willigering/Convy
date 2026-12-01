@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
@@ -32,6 +32,17 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        try { StartupCore(e); }
+        catch (Exception ex)
+        {
+            Log.Error("Start fehlgeschlagen.", ex);
+            try { System.Windows.MessageBox.Show("Convy konnte nicht starten:\n\n" + ex.Message + "\n\nDetails: " + Path.Combine(AppPaths.DataDirectory, "convy.log"), "Convy", MessageBoxButton.OK, MessageBoxImage.Error); } catch { }
+            Shutdown();
+        }
+    }
+
+    void StartupCore(StartupEventArgs e)
+    {
         base.OnStartup(e);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
         DispatcherUnhandledException += (_, ev) =>
@@ -44,6 +55,7 @@ public partial class App : Application
 
         var args = e.Args;
         Log.Init(AppPaths.DataDirectory);
+        Log.Info($"Start {Version} von {AppPaths.ExePath}");
         WaitForPreviousInstance(args);
         UpdateService.CleanupOld();
         var firstRun = !SettingsStore.Exists(AppPaths.DataDirectory);
@@ -94,8 +106,13 @@ public partial class App : Application
 
         if (!EnsureSingleInstance())
         {
-            Shutdown();
-            return;
+            // Eine alte Instanz läuft noch (z. B. nach einem Update): anbieten, sie zu beenden.
+            var ask = System.Windows.MessageBox.Show("Convy läuft bereits im Hintergrund, reagiert aber evtl. nicht mehr.\n\nAlte Instanz beenden und neu starten?", "Convy", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (ask != MessageBoxResult.Yes || !ReplaceOldInstances() || !EnsureSingleInstance())
+            {
+                Shutdown();
+                return;
+            }
         }
 
         _tray = new TrayService
@@ -157,6 +174,25 @@ public partial class App : Application
         if (created) return true;
         Log.Info("Convy läuft bereits – zweite Instanz wird beendet.");
         return false;
+    }
+
+    static bool ReplaceOldInstances()
+    {
+        try
+        {
+            var me = Environment.ProcessId;
+            foreach (var p in Process.GetProcessesByName("Convy"))
+            {
+                using (p)
+                {
+                    if (p.Id == me) continue;
+                    try { p.Kill(); p.WaitForExit(5000); } catch (Exception ex) { Log.Error("Alte Instanz nicht beendbar.", ex); }
+                }
+            }
+            Thread.Sleep(300);
+            return true;
+        }
+        catch (Exception ex) { Log.Error("Alte Instanzen konnten nicht beendet werden.", ex); return false; }
     }
 
     void TogglePause()
