@@ -455,10 +455,10 @@ internal sealed class RadialMenuWindow : Window
             Width = bounds.Width,
             Height = bounds.Height,
             CornerRadius = new CornerRadius(radius),
-            Background = active ? Theme.ActiveFill() : Theme.InactiveFill(),
-            BorderBrush = active ? Theme.LilacBorderBrush : Theme.InactiveBorder,
-            BorderThickness = new Thickness(active ? 1.2 : 1),
-            Effect = active ? Theme.LilacGlow(minSide >= 70 ? 20 : 16, 0.88) : null,
+            Background = Theme.GlassSurface(bounds.Width, bounds.Height, radius, active ? Theme.ActiveFill() : Theme.InactiveFill(), active ? 0.9 : 0.6, deep: active),
+            BorderBrush = Theme.Rim(active),
+            BorderThickness = new Thickness(active ? 1.5 : 1.3),
+            Effect = active ? Theme.LilacGlow(minSide >= 70 ? 20 : 16, 0.88) : Theme.IdleShadow(),
             SnapsToDevicePixels = true,
             UseLayoutRounding = true
         };

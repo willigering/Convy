@@ -111,7 +111,6 @@ internal sealed class SettingsWindow : GlassWindowBase
 
         // ---- Weitere
         stack.Children.Add(Section("Weitere Optionen"));
-        stack.Children.Add(Check("Fortschrittsfenster anzeigen", settings.ShowProgressWindow, v => _settings.ShowProgressWindow = v));
         stack.Children.Add(Check("Benachrichtigung nach Abschluss", settings.NotifyWhenDone, v => _settings.NotifyWhenDone = v));
 
         // ---- Updates

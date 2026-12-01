@@ -34,6 +34,86 @@ internal static class Theme
             b.Freeze();
     }
 
+    /// <summary>Kante wie bei echtem Glas: oben links hell, unten rechts schwach.</summary>
+    public static Brush Rim(bool active)
+    {
+        var b = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
+        b.GradientStops.Add(new GradientStop(Color.FromArgb(active ? (byte)0xFF : (byte)0xE8, 0xFF, 0xFF, 0xFF), 0));
+        b.GradientStops.Add(new GradientStop(Color.FromArgb(0x55, 0xBE, 0xE3, 0xFF), 0.5));
+        b.GradientStops.Add(new GradientStop(Color.FromArgb(active ? (byte)0xB0 : (byte)0x90, 0xD6, 0xEF, 0xFF), 1));
+        b.Freeze();
+        return b;
+    }
+
+    /// <summary>
+    /// Gewölbte Glasfläche: Grundfarbe, dunklere Unterkante (Tiefe) und ein Glanzlicht auf der oberen Hälfte.
+    /// Die Maße sind fest, damit die Rundungen nicht verzerrt werden.
+    /// </summary>
+    public static Brush GlassSurface(double w, double h, double radius, Brush baseFill, double gloss = 0.5, bool deep = false)
+    {
+        var group = new DrawingGroup();
+        var shape = new RectangleGeometry(new Rect(0, 0, w, h), radius, radius);
+        group.Children.Add(new GeometryDrawing(baseFill, null, shape));
+
+        var shade = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
+        shade.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0x2A, 0x6A, 0xB0), 0));
+        shade.GradientStops.Add(new GradientStop(Color.FromArgb(deep ? (byte)0x58 : (byte)0x3A, 0x2A, 0x6A, 0xB0), 1));
+        shade.Freeze();
+        group.Children.Add(new GeometryDrawing(shade, null, new RectangleGeometry(new Rect(0, h * 0.45, w, h * 0.55), radius, radius)));
+
+        var shine = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
+        shine.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(0xFF * Math.Clamp(gloss, 0, 1) * 0.62), 0xFF, 0xFF, 0xFF), 0));
+        shine.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(0xFF * Math.Clamp(gloss, 0, 1) * 0.04), 0xFF, 0xFF, 0xFF), 1));
+        shine.Freeze();
+        var inset = Math.Min(2.5, Math.Min(w, h) / 10);
+        group.Children.Add(new GeometryDrawing(shine, null,
+            new RectangleGeometry(new Rect(inset, inset, Math.Max(1, w - 2 * inset), Math.Max(1, h * 0.46)), Math.Max(1, radius - inset), Math.Max(1, radius - inset))));
+        group.Freeze();
+
+        var brush = new DrawingBrush(group)
+        {
+            Stretch = Stretch.None,
+            ViewboxUnits = BrushMappingMode.Absolute,
+            Viewbox = new Rect(0, 0, w, h),
+            ViewportUnits = BrushMappingMode.Absolute,
+            Viewport = new Rect(0, 0, w, h)
+        };
+        brush.Freeze();
+        return brush;
+    }
+
+    /// <summary>Glänzende, leicht erhabene Schaltfläche (harte Kante in der Mitte wie bei Aqua-Glas).</summary>
+    public static Brush GlossyButtonFill(bool accent)
+    {
+        var b = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
+        if (accent)
+        {
+            b.GradientStops.Add(new GradientStop(Color.FromArgb(0xE0, 0xC4, 0xE6, 0xFF), 0));
+            b.GradientStops.Add(new GradientStop(Color.FromArgb(0xC8, 0x8C, 0xCB, 0xF8), 0.49));
+            b.GradientStops.Add(new GradientStop(Color.FromArgb(0xC8, 0x5A, 0xA6, 0xE8), 0.5));
+            b.GradientStops.Add(new GradientStop(Color.FromArgb(0xD0, 0x86, 0xC6, 0xF8), 1));
+        }
+        else
+        {
+            b.GradientStops.Add(new GradientStop(Color.FromArgb(0x78, 0xE2, 0xF3, 0xFF), 0));
+            b.GradientStops.Add(new GradientStop(Color.FromArgb(0x40, 0xB4, 0xDC, 0xFA), 0.49));
+            b.GradientStops.Add(new GradientStop(Color.FromArgb(0x38, 0x7C, 0xB8, 0xEA), 0.5));
+            b.GradientStops.Add(new GradientStop(Color.FromArgb(0x50, 0xA6, 0xD2, 0xF5), 1));
+        }
+        b.Freeze();
+        return b;
+    }
+
+    public static DropShadowEffect WindowShadow() => new()
+    {
+        Color = Color.FromRgb(0x08, 0x1C, 0x36),
+        BlurRadius = 26,
+        ShadowDepth = 6,
+        Direction = 270,
+        Opacity = 0.55,
+        RenderingBias = RenderingBias.Quality
+    };
+
     public static Brush InactiveFill()
     {
         var brush = new LinearGradientBrush
@@ -57,8 +137,8 @@ internal static class Theme
             StartPoint = new Point(0.5, 0),
             EndPoint = new Point(0.5, 1)
         };
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xB8, 0x2E, 0x4A, 0x68), 0));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xA8, 0x22, 0x39, 0x55), 1));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x96, 0x4A, 0x86, 0xC4), 0));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xAA, 0x1E, 0x4A, 0x7C), 1));
         brush.Freeze();
         return brush;
     }
@@ -110,8 +190,9 @@ internal static class Theme
         button.FontSize = 14.5;
         button.FontWeight = FontWeights.SemiBold;
         button.Foreground = Brushes.White;
-        button.Background = accent ? ActiveFill() : InactiveFill();
-        button.BorderBrush = accent ? LilacBorderBrush : InactiveBorder;
+        button.Background = GlossyButtonFill(accent);
+        button.BorderBrush = Rim(accent);
+        button.Effect = new DropShadowEffect { Color = Color.FromRgb(0x08, 0x1C, 0x36), BlurRadius = 8, ShadowDepth = 2, Direction = 270, Opacity = 0.4 };
         button.BorderThickness = new Thickness(1);
         button.Padding = new Thickness(18, 8, 18, 8);
         button.Cursor = Cursors.Hand;

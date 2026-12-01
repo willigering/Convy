@@ -81,13 +81,12 @@ internal sealed class ConversionService
     public bool NeedsFfmpeg(ConversionPlan plan)
         => plan.SourceFamily != MediaFamily.Image || plan.Category != CategoryKind.Image;
 
-    public async Task ConvertAsync(ConversionPlan plan, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
+    public async Task<string> ConvertAsync(ConversionPlan plan, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(plan.OutputPath) ?? ".");
         if (plan.SourceFamily == MediaFamily.Image && plan.Category == CategoryKind.Image)
         {
-            await ConvertImageAsync(plan, progress, cancellationToken).ConfigureAwait(false);
-            return;
+            return await ConvertImageAsync(plan, progress, cancellationToken).ConfigureAwait(false);
         }
 
         var tools = LocateFfmpeg() ?? throw new InvalidOperationException("FFmpeg wurde nicht gefunden.");
@@ -169,16 +168,18 @@ internal sealed class ConversionService
         }
 
         var length = new FileInfo(plan.OutputPath).Length;
+        var doneText = "Fertig – " + SizeFormatter.FormatBytes(length);
         progress.Report(new ConversionProgress
         {
             Fraction = 1,
             Finished = true,
             BytesWritten = length,
-            Status = "Fertig – " + SizeFormatter.FormatBytes(length)
+            Status = doneText
         });
+        return doneText;
     }
 
-    async Task ConvertImageAsync(ConversionPlan plan, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
+    async Task<string> ConvertImageAsync(ConversionPlan plan, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
     {
         progress.Report(new ConversionProgress { Status = "Bild wird umgewandelt …", Fraction = 0.1 });
         var result = await Task.Run(() => ImageConversion.Convert(plan.SourcePath, plan.OutputPath, plan.Profile, cancellationToken), cancellationToken).ConfigureAwait(false);
@@ -199,6 +200,7 @@ internal sealed class ConversionService
             BytesWritten = length,
             Status = status
         });
+        return status;
     }
 
     static void TryDelete(string path)

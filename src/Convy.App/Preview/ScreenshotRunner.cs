@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -91,15 +91,14 @@ internal static class ScreenshotRunner
         menu.Close();
 
         // Fortschritt auf dem gleichen Hintergrund
-        var progress = new ProgressWindow("Garten.mp3");
-        progress.WindowStartupLocation = WindowStartupLocation.Manual;
-        progress.Left = host.Left + (w - progress.Width) / 2;
-        progress.Top = host.Top + (h - progress.Height) / 2;
-        progress.Show();
-        progress.Report(new ConversionProgress { Fraction = 0.62, Status = "62 %  –  Tonspur wird geschrieben …", BytesWritten = 3_200_000 });
+        var card = new MessageCard("FFmpeg fehlt", "Für Video- und Audio-Umwandlungen braucht Convy FFmpeg. Soll es jetzt heruntergeladen werden (ca. 150 MB, einmalig)? Bilder funktionieren auch ohne.", "Herunterladen", "Später");
+        card.WindowStartupLocation = WindowStartupLocation.Manual;
+        card.Left = host.Left + (w - card.Width) / 2;
+        card.Top = host.Top + (h - card.Height) / 2;
+        card.Show();
         Pump();
-        CaptureComposite(host, progress, Path.Combine(outputDirectory, "03-fortschritt.png"), (int)w, (int)h);
-        progress.Close();
+        CaptureComposite(host, card, Path.Combine(outputDirectory, "03-meldung.png"), (int)w, (int)h);
+        card.Close();
 
         var settings = new SettingsWindow(new AppSettings { HoldMilliseconds = 500, Autostart = false },
             Path.GetTempPath(),

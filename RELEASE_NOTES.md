@@ -1,6 +1,6 @@
-## Convy 0.2.2
+## Convy 0.3.0
 
-**Behoben**
-- **Kleine Dateien werden jetzt wirklich kleiner.** Bei JPG, PNG und WebP in den Profilen „Kleine Datei“ und „Ausgewogen“ probiert Convy Qualität, Farbpalette und Auflösung durch, bis die Datei mindestens 10 % kleiner als das Original ist. Vorher konnte ein kleines Bild größer werden.
-- Wird ein Bild trotzdem nicht kleiner (weil es schon extrem kompakt ist), sagt Convy das ehrlich im Fortschrittsfenster, statt eine größere Datei als Erfolg zu melden.
-- „Kleine Datei“ begrenzt Bilder jetzt auf 1600 px Kantenlänge, gedacht zum Speichern und Versenden.
+**Neu**
+- **3D-Glas-Look überall:** Kacheln, Einstellungen und Meldungen sind jetzt gewölbtes, klares Glas mit hellblauem Hauch, Glanzlicht oben, heller Kante und weichem Schatten. Schaltflächen sind glänzend und erhaben.
+- **Kein Ladebalken, kein Fortschrittsfenster mehr.** Convy arbeitet unsichtbar im Hintergrund. Der Fortschritt steht im Tooltip des Tray-Symbols, am Ende kommt eine Benachrichtigung. Über das Tray-Menü lässt sich eine laufende Umwandlung abbrechen.
+- Die Benachrichtigung nennt die Dateigröße und bei Bildern, wie viel gespart wurde.

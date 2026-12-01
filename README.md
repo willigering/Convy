@@ -1,6 +1,6 @@
 # Convy
 
-**Dateien im Explorer umwandeln, ohne den Blick zu verlieren.** Ein schwebendes Kachel-Menü für Windows 10 und 11. Version **0.2.2**.
+**Dateien im Explorer umwandeln, ohne den Blick zu verlieren.** Ein schwebendes Kachel-Menü für Windows 10 und 11. Version **0.3.0**.
 
 > Made by Gering Digital · © 2026 Willi Gering · MIT-Lizenz
 

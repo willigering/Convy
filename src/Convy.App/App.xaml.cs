@@ -304,32 +304,48 @@ public partial class App : Application
         }
     }
 
+    readonly List<CancellationTokenSource> _jobs = [];
+
+    void UpdateBusy(string? text) => _tray?.SetBusy(text, _jobs.Count > 0 ? CancelAllJobs : null);
+
+    void CancelAllJobs()
+    {
+        foreach (var c in _jobs.ToArray()) c.Cancel();
+    }
+
+    /// <summary>Läuft ohne Fenster: Fortschritt steht im Tooltip des Symbols, am Ende kommt eine Benachrichtigung.</summary>
     async Task RunConversionAsync(ConversionPlan plan)
     {
         var name = Path.GetFileName(plan.OutputPath);
-        ProgressWindow? progress = null;
-        if (_settings.ShowProgressWindow)
+        var cts = new CancellationTokenSource();
+        _jobs.Add(cts);
+        UpdateBusy($"Convy – {name}");
+        var reporter = new Progress<ConversionProgress>(p =>
         {
-            progress = new ProgressWindow(name);
-            progress.Show();
-        }
-        var reporter = new Progress<ConversionProgress>(p => progress?.Report(p));
+            if (_jobs.Contains(cts) && !p.Finished && !string.IsNullOrWhiteSpace(p.Status))
+                UpdateBusy($"Convy {p.Status} – {name}");
+        });
         try
         {
-            await _conversion.ConvertAsync(plan, reporter, progress?.Token ?? CancellationToken.None).ConfigureAwait(true);
-            Log.Info("Umwandlung fertig: " + plan.OutputPath);
+            var status = await _conversion.ConvertAsync(plan, reporter, cts.Token).ConfigureAwait(true);
+            Log.Info("Umwandlung fertig: " + plan.OutputPath + " – " + status);
             if (_settings.NotifyWhenDone)
-                _tray?.Notify("Convy – fertig", name + " liegt jetzt neben dem Original. Klicken zum Anzeigen.", () => RevealInExplorer(plan.OutputPath));
+                _tray?.Notify(name, status + ". Klicken zum Anzeigen.", () => RevealInExplorer(plan.OutputPath));
         }
         catch (OperationCanceledException)
         {
-            progress?.MarkCancelled();
+            _tray?.Notify("Convy", "Umwandlung abgebrochen.");
         }
         catch (Exception ex)
         {
             Log.Error("Umwandlung fehlgeschlagen.", ex);
-            if (progress is not null) progress.MarkFailed(ex.Message);
-            else MessageCard.Show("Umwandlung fehlgeschlagen", ex.Message);
+            MessageCard.Show("Umwandlung fehlgeschlagen", ex.Message);
+        }
+        finally
+        {
+            _jobs.Remove(cts);
+            cts.Dispose();
+            UpdateBusy(_jobs.Count > 0 ? $"Convy – {_jobs.Count} Umwandlung(en) laufen" : null);
         }
     }
 
@@ -345,26 +361,32 @@ public partial class App : Application
 
     async Task<bool> DownloadFfmpegAsync()
     {
-        var progress = new ProgressWindow("ffmpeg.exe", "FFmpeg herunterladen");
-        progress.Show();
+        var cts = new CancellationTokenSource();
+        _jobs.Add(cts);
+        UpdateBusy("Convy – FFmpeg wird geladen");
         try
         {
-            var reporter = new Progress<double>(f => progress.Report(new ConversionProgress { Fraction = f, Status = $"{f * 100:0} %" }));
-            await FfmpegDownloader.DownloadAsync(reporter, progress.Token).ConfigureAwait(true);
-            progress.Report(new ConversionProgress { Fraction = 1, Finished = true, Status = "FFmpeg ist bereit." });
+            var reporter = new Progress<double>(f => UpdateBusy($"Convy {f * 100:0} % – FFmpeg wird geladen"));
+            await FfmpegDownloader.DownloadAsync(reporter, cts.Token).ConfigureAwait(true);
             _settingsWindow?.SetFfmpegStatus(FfmpegStatusText());
+            _tray?.Notify("Convy", "FFmpeg ist bereit. Video und Audio lassen sich jetzt umwandeln.");
             return true;
         }
         catch (OperationCanceledException)
         {
-            progress.MarkCancelled();
             return false;
         }
         catch (Exception ex)
         {
             Log.Error("FFmpeg-Download fehlgeschlagen.", ex);
-            progress.MarkFailed("Der Download ist fehlgeschlagen: " + ex.Message);
+            MessageCard.Show("Download fehlgeschlagen", "FFmpeg konnte nicht geladen werden: " + ex.Message);
             return false;
+        }
+        finally
+        {
+            _jobs.Remove(cts);
+            cts.Dispose();
+            UpdateBusy(_jobs.Count > 0 ? $"Convy – {_jobs.Count} Aufgabe(n) laufen" : null);
         }
     }
 

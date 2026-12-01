@@ -10,6 +10,9 @@ internal sealed class TrayService : IDisposable
     readonly WinForms.ToolStripMenuItem _pauseItem;
 
     readonly WinForms.ToolStripMenuItem _updateItem;
+    readonly WinForms.ToolStripMenuItem _cancelItem;
+    Action? _cancelAction;
+    string? _busyText;
     Action? _updateAction;
 
     public Action? CheckUpdates { get; set; }
@@ -40,6 +43,9 @@ internal sealed class TrayService : IDisposable
         var menu = new WinForms.ContextMenuStrip();
         menu.Items.Add("Convy testen (Datei wählen)", null, (_, _) => TestFile?.Invoke());
         menu.Items.Add("Einstellungen", null, (_, _) => OpenSettings?.Invoke());
+        _cancelItem = new WinForms.ToolStripMenuItem("Umwandlung abbrechen") { Visible = false };
+        _cancelItem.Click += (_, _) => _cancelAction?.Invoke();
+        menu.Items.Add(_cancelItem);
         _updateItem = new WinForms.ToolStripMenuItem("Update installieren") { Visible = false };
         _updateItem.Click += (_, _) => _updateAction?.Invoke();
         menu.Items.Add(_updateItem);
@@ -86,7 +92,16 @@ internal sealed class TrayService : IDisposable
     {
         var paused = IsPaused?.Invoke() == true;
         _pauseItem.Text = paused ? "Fortsetzen" : "Pausieren";
-        _icon.Text = paused ? "Convy – pausiert" : "Convy";
+        _icon.Text = _busyText ?? (paused ? "Convy – pausiert" : "Convy");
+    }
+
+    /// <summary>Fortschritt nur als Tooltip am Symbol (kein Fenster, kein Ladebalken).</summary>
+    public void SetBusy(string? text, Action? cancel)
+    {
+        _cancelAction = cancel;
+        _cancelItem.Visible = cancel is not null;
+        _busyText = text is null ? null : (text.Length > 63 ? text[..62] + "…" : text);
+        RefreshPauseText();
     }
 
     public void Dispose()
