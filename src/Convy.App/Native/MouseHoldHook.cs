@@ -30,6 +30,7 @@ internal sealed class MouseHoldHook : IDisposable
     volatile bool _leftDown;
     bool _armed;
     volatile bool _swallowNextUp;
+    long _swallowUntilTicks;
     int _downX, _downY;
     volatile bool _paused;
     volatile bool _menuOpen;
@@ -135,8 +136,12 @@ internal sealed class MouseHoldHook : IDisposable
                 if (_swallowNextUp && !injected && msg == NativeMethods.WM_LBUTTONUP)
                 {
                     _swallowNextUp = false;
-                    return (IntPtr)1;
+                    // Nur das Loslassen kurz nach dem Öffnen verschlucken; ein späterer Klick im Menü muss ankommen.
+                    if (Environment.TickCount64 <= Interlocked.Read(ref _swallowUntilTicks))
+                        return (IntPtr)1;
                 }
+                if (_swallowNextUp && !injected && msg == NativeMethods.WM_LBUTTONDOWN)
+                    _swallowNextUp = false; // neuer Klick: das Loslassen vom Halten ist längst vorbei
 
                 if (_menuOpen)
                 {
@@ -239,6 +244,7 @@ internal sealed class MouseHoldHook : IDisposable
         _menuOpen = true;
         if (_leftDown)
         {
+            Interlocked.Exchange(ref _swallowUntilTicks, Environment.TickCount64 + 8000);
             _swallowNextUp = true;
             NativeMethods.SynthesizeLeftUp();
         }

@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using System.Windows.Threading;
+using Convy.App.Infrastructure;
 using Convy.App.Native;
 using Convy.Core;
 using ExpandDirection = Convy.Core.ExpandDirection;
@@ -32,6 +33,8 @@ internal sealed class RadialMenuWindow : Window
     string? _forcedFormat;
     string? _forcedProfile;
     bool _forceLocked;
+    string _signature = "";
+    bool _chosen;
 
     public event Action<ConversionPlan>? ProfileChosen;
     public event Action? RequestClose;
@@ -57,7 +60,7 @@ internal sealed class RadialMenuWindow : Window
         _hoverTick.Tick += (_, _) =>
         {
             _hover.Tick(Now());
-            if (!_forceLocked) Rebuild(animateBranch: false);
+            if (!_forceLocked) RebuildIfChanged();
         };
 
         Loaded += (_, _) =>
@@ -69,6 +72,7 @@ internal sealed class RadialMenuWindow : Window
             }
         };
         MouseMove += OnMouseMove;
+        MouseLeftButtonDown += OnMouseDown;
         MouseLeave += (_, _) =>
         {
             if (_forceLocked) return;
@@ -92,6 +96,8 @@ internal sealed class RadialMenuWindow : Window
         _family = FileClassifier.Classify(filePath);
         _categories = FileClassifier.CategoriesFor(_family);
         _hover.Reset();
+        _chosen = false;
+        _signature = "";
         _forceLocked = false;
         _forcedCategory = _forcedFormat = _forcedProfile = null;
 
@@ -163,7 +169,41 @@ internal sealed class RadialMenuWindow : Window
         var p = e.GetPosition(this);
         var target = _layout.HitTest(_work.X + p.X, _work.Y + p.Y);
         _hover.MoveTo(target, Now());
+        RebuildIfChanged();
+    }
+
+    /// <summary>Zeichnet nur neu, wenn sich Zweig, Hover oder Mediendaten wirklich geändert haben.</summary>
+    void RebuildIfChanged()
+    {
+        var sig = $"{_hover.OpenCategoryId}|{_hover.OpenFormatId}|{_hover.HoveredProfileId}|{_info is not null}";
+        if (sig == _signature && _layout is not null) return;
+        _signature = sig;
         Rebuild(animateBranch: true);
+    }
+
+    void OnMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        // Auswahl schon beim Drücken: ein verlorenes Loslassen darf den Klick nicht schlucken.
+        TryChooseProfile(e.GetPosition(this));
+    }
+
+    bool TryChooseProfile(Point p)
+    {
+        if (_layout is null || _chosen) return false;
+        var target = _layout.HitTest(_work.X + p.X, _work.Y + p.Y);
+        if (target.Kind != HoverTargetKind.Profile || target.Id is null) return false;
+        // Hover nachziehen, falls die Maus schneller war als die Anzeige
+        _hover.MoveTo(target, Now());
+        var plan = BuildPlan(target.Id);
+        if (plan is null)
+        {
+            Log.Error($"Kein Plan für Profil {target.Id} (Kategorie={_hover.OpenCategoryId}, Format={_hover.OpenFormatId}).");
+            return false;
+        }
+        _chosen = true;
+        Log.Info($"Profil gewählt: {plan.Format.Id}/{plan.Profile.Id} für {plan.SourcePath}");
+        ProfileChosen?.Invoke(plan);
+        return true;
     }
 
     void OnMouseUp(object sender, MouseButtonEventArgs e)
@@ -171,12 +211,12 @@ internal sealed class RadialMenuWindow : Window
         if (_layout is null) return;
         var p = e.GetPosition(this);
         var target = _layout.HitTest(_work.X + p.X, _work.Y + p.Y);
-        if (target.Kind == HoverTargetKind.Profile && target.Id is not null)
+        if (target.Kind == HoverTargetKind.Profile)
         {
-            var plan = BuildPlan(target.Id);
-            if (plan is not null) ProfileChosen?.Invoke(plan);
+            TryChooseProfile(p);
             return;
         }
+        if (_chosen) return;
         if (target.Kind == HoverTargetKind.None && !_drawPlaceholder)
             RequestClose?.Invoke();
         else if (target.Kind == HoverTargetKind.None)
@@ -418,7 +458,7 @@ internal sealed class RadialMenuWindow : Window
             Background = active ? Theme.ActiveFill() : Theme.InactiveFill(),
             BorderBrush = active ? Theme.LilacBorderBrush : Theme.InactiveBorder,
             BorderThickness = new Thickness(active ? 1.2 : 1),
-            Effect = active ? Theme.LilacGlow(minSide >= 70 ? 20 : 16, 0.88) : Theme.IdleShadow(),
+            Effect = active ? Theme.LilacGlow(minSide >= 70 ? 20 : 16, 0.88) : null,
             SnapsToDevicePixels = true,
             UseLayoutRounding = true
         };

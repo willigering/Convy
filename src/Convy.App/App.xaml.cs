@@ -235,12 +235,16 @@ public partial class App : Application
         _hook?.NotifyMenuOpened();
         // Mediendaten nachladen, damit die Schätzung erscheint
         var captured = path;
-        _ = Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        var menu = _menu;
+        _ = Task.Run(() =>
         {
             try
             {
                 var info = _conversion.Probe(captured);
-                if (_menu is { IsVisible: true }) _menu.UpdateMediaInfo(info);
+                Dispatcher.BeginInvoke(() =>
+                {
+                    if (ReferenceEquals(_menu, menu) && menu is { IsVisible: true }) menu.UpdateMediaInfo(info);
+                });
             }
             catch (Exception ex) { Log.Error("Mediendaten konnten nicht gelesen werden.", ex); }
         });
