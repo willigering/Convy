@@ -1,0 +1,12 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Convy.Core</RootNamespace>
+    <AssemblyName>Convy.Core</AssemblyName>
+    <!-- 3.1.x ist die letzte Apache-2.0-Linie; 3.2+/4.x verlangen eine kostenpflichtige Lizenz. -->
+    <NoWarn>$(NoWarn);NU1902;NU1903</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
+  </ItemGroup>
+</Project>

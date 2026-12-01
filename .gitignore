@@ -1,0 +1,19 @@
+bin/
+obj/
+dist/
+publish/
+artifacts/
+*.user
+*.suo
+.vs/
+.vscode/
+TestResults/
+*.zip
+*.exe
+# FFmpeg-Binaries, nicht der C#-Quellcode (FfmpegArgumentBuilder.cs usw.)
+ffmpeg.exe
+ffprobe.exe
+ffplay.exe
+/ffmpeg/
+/ffprobe/
+/ffplay/

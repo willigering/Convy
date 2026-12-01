@@ -1,0 +1,103 @@
+﻿using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
+
+namespace Convy.Core.Tests;
+
+public class ImageConversionTests : IDisposable
+{
+    readonly string _dir = Path.Combine(Path.GetTempPath(), "convy-img-" + Guid.NewGuid().ToString("N"));
+
+    public ImageConversionTests() => Directory.CreateDirectory(_dir);
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_dir, true); } catch { /* aufräumen best effort */ }
+    }
+
+    string MakeSource()
+    {
+        var path = Path.Combine(_dir, "quelle.png");
+        using var image = new Image<Rgba32>(48, 32);
+        for (var y = 0; y < 32; y++)
+        for (var x = 0; x < 48; x++)
+            image[x, y] = new Rgba32((byte)(x * 5), (byte)(y * 7), 200, 255);
+        image.SaveAsPng(path);
+        return path;
+    }
+
+    ConversionProfile Profile(string formatId, string profileId)
+    {
+        var format = ConversionCatalog.FindFormat(MediaFamily.Image, CategoryKind.Image, formatId)!;
+        return ConversionCatalog.FindProfile(format, profileId)!;
+    }
+
+    [Fact]
+    public void Probe_liest_abmessungen()
+    {
+        var src = MakeSource();
+        var info = ImageConversion.Probe(src);
+        Assert.Equal(48, info.Width);
+        Assert.Equal(32, info.Height);
+        Assert.True(info.FileSize > 0);
+    }
+
+    [Theory]
+    [InlineData("jpg", "high", ".jpg")]
+    [InlineData("webp", "high", ".webp")]
+    [InlineData("bmp", "high", ".bmp")]
+    [InlineData("gif", "high", ".gif")]
+    [InlineData("tiff", "high", ".tiff")]
+    [InlineData("png", "small", ".png")]
+    public void Konvertiert_in_echte_bilddateien(string formatId, string profileId, string ext)
+    {
+        var src = MakeSource();
+        var dest = Path.Combine(_dir, "ziel" + ext);
+        ImageConversion.Convert(src, dest, Profile(formatId, profileId));
+        Assert.True(File.Exists(dest));
+        Assert.True(new FileInfo(dest).Length > 0);
+        using var opened = Image.Load(dest);
+        Assert.True(opened.Width > 0 && opened.Height > 0);
+        // Original bleibt unangetastet
+        Assert.True(File.Exists(src));
+    }
+
+    [Fact]
+    public void Ico_enthaelt_gueltigen_kopf_und_mehrere_groessen()
+    {
+        var src = MakeSource();
+        var dest = Path.Combine(_dir, "ziel.ico");
+        ImageConversion.Convert(src, dest, Profile("ico", "high"));
+        var data = File.ReadAllBytes(dest);
+        Assert.True(IcoWriter.IsIco(data));
+        Assert.Equal(4, data[4]); // 16, 32, 48, 256
+        Assert.Contains(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, data); // PNG-Signatur
+    }
+
+    [Fact]
+    public void Kleine_datei_verkleinert_lange_kante()
+    {
+        var path = Path.Combine(_dir, "gross.png");
+        using (var image = new Image<Rgba32>(2400, 1200))
+        {
+            image[0, 0] = new Rgba32(10, 20, 30);
+            image.SaveAsPng(path);
+        }
+        var dest = Path.Combine(_dir, "klein.jpg");
+        ImageConversion.Convert(path, dest, Profile("jpg", "small")); // max 1920
+        using var opened = Image.Load(dest);
+        Assert.Equal(1920, opened.Width);
+        Assert.Equal(960, opened.Height);
+    }
+
+    [Fact]
+    public void Settings_werden_normalisiert_und_gespeichert()
+    {
+        var dir = Path.Combine(_dir, "cfg");
+        var settings = new AppSettings { HoldMilliseconds = 50, FfmpegPath = "  " };
+        SettingsStore.Save(dir, settings);
+        var loaded = SettingsStore.Load(dir);
+        Assert.Equal(LayoutMetrics.MinHoldMilliseconds, loaded.HoldMilliseconds);
+        Assert.Null(loaded.FfmpegPath);
+        Assert.True(File.Exists(Path.Combine(dir, "settings.json")));
+    }
+}

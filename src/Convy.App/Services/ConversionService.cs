@@ -1,0 +1,222 @@
+﻿using System.IO;
+using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
+using Convy.App.Infrastructure;
+using Convy.Core;
+
+namespace Convy.App.Services;
+
+internal sealed class ConversionProgress
+{
+    public double? Fraction { get; init; }
+    public string Status { get; init; } = "";
+    public long? BytesWritten { get; init; }
+    public bool Finished { get; init; }
+    public bool Failed { get; init; }
+    public string? Error { get; init; }
+}
+
+internal sealed class ConversionService
+{
+    readonly string _appDirectory;
+    readonly string _dataDirectory;
+    readonly Func<string?> _configuredFfmpeg;
+
+    public ConversionService(string appDirectory, string dataDirectory, Func<string?> configuredFfmpeg)
+    {
+        _appDirectory = appDirectory;
+        _dataDirectory = dataDirectory;
+        _configuredFfmpeg = configuredFfmpeg;
+    }
+
+    public FfmpegPaths? LocateFfmpeg()
+    {
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return FfmpegLocator.Locate(_configuredFfmpeg(), _appDirectory, local)
+            ?? FfmpegLocator.Locate(_configuredFfmpeg(), _dataDirectory, _dataDirectory);
+    }
+
+    public MediaInfo? Probe(string path)
+    {
+        var family = FileClassifier.Classify(path);
+        if (family == MediaFamily.Image)
+        {
+            try { return ImageConversion.Probe(path); }
+            catch (Exception ex)
+            {
+                Log.Error("Bild konnte nicht gelesen werden: " + path, ex);
+                return new MediaInfo { FileSize = TryLength(path) };
+            }
+        }
+        var tools = LocateFfmpeg();
+        if (tools?.Ffprobe is null) return new MediaInfo { FileSize = TryLength(path), HasVideo = family == MediaFamily.Video, HasAudio = family is MediaFamily.Audio or MediaFamily.Video };
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = tools.Ffprobe,
+                ArgumentList = { "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", path },
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                StandardOutputEncoding = Encoding.UTF8
+            };
+            using var proc = Process.Start(psi);
+            if (proc is null) return null;
+            var json = proc.StandardOutput.ReadToEnd();
+            proc.WaitForExit(15_000);
+            if (proc.ExitCode != 0 || string.IsNullOrWhiteSpace(json)) return new MediaInfo { FileSize = TryLength(path) };
+            var info = FfprobeJsonParser.Parse(json, TryLength(path));
+            return info;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("ffprobe ist fehlgeschlagen: " + path, ex);
+            return new MediaInfo { FileSize = TryLength(path) };
+        }
+    }
+
+    public bool NeedsFfmpeg(ConversionPlan plan)
+        => plan.SourceFamily != MediaFamily.Image || plan.Category != CategoryKind.Image;
+
+    public async Task ConvertAsync(ConversionPlan plan, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(plan.OutputPath) ?? ".");
+        if (plan.SourceFamily == MediaFamily.Image && plan.Category == CategoryKind.Image)
+        {
+            await ConvertImageAsync(plan, progress, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        var tools = LocateFfmpeg() ?? throw new InvalidOperationException("FFmpeg wurde nicht gefunden.");
+        var info = Probe(plan.SourcePath);
+        var job = FfmpegArgumentBuilder.Build(plan.SourcePath, plan.OutputPath, plan.Profile, plan.Format, info);
+        var parser = new FfmpegProgressParser(info?.Duration);
+
+        var psi = new ProcessStartInfo
+        {
+            FileName = tools.Ffmpeg,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8
+        };
+        foreach (var arg in job.Arguments) psi.ArgumentList.Add(arg);
+
+        using var proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
+        var stderr = new StringBuilder();
+        proc.ErrorDataReceived += (_, e) =>
+        {
+            if (e.Data is null) return;
+            lock (stderr) stderr.AppendLine(e.Data);
+        };
+
+        if (!proc.Start()) throw new InvalidOperationException("FFmpeg konnte nicht gestartet werden.");
+        proc.BeginErrorReadLine();
+
+        var stdoutTask = Task.Run(async () =>
+        {
+            var buffer = new char[1024];
+            while (true)
+            {
+                var n = await proc.StandardOutput.ReadAsync(buffer, 0, buffer.Length).ConfigureAwait(false);
+                if (n <= 0) break;
+                parser.Feed(new string(buffer, 0, n));
+                progress.Report(new ConversionProgress
+                {
+                    Fraction = parser.Fraction,
+                    BytesWritten = parser.TotalSize,
+                    Status = parser.Fraction is double f
+                        ? $"{f * 100:0} %"
+                        : "Umwandlung läuft …"
+                });
+            }
+            parser.Flush();
+        }, cancellationToken);
+
+        try
+        {
+            await using var reg = cancellationToken.Register(() =>
+            {
+                try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); } catch { }
+            });
+            await Task.WhenAll(stdoutTask, proc.WaitForExitAsync(cancellationToken)).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            TryDelete(plan.OutputPath);
+            throw;
+        }
+
+        if (cancellationToken.IsCancellationRequested)
+        {
+            TryDelete(plan.OutputPath);
+            throw new OperationCanceledException();
+        }
+
+        if (proc.ExitCode != 0 || !File.Exists(plan.OutputPath))
+        {
+            TryDelete(plan.OutputPath);
+            var err = TrimError(stderr.ToString());
+            Log.Error("ffmpeg endete mit Code " + proc.ExitCode + ". " + err);
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(err)
+                ? "Die Umwandlung ist fehlgeschlagen."
+                : "Die Umwandlung ist fehlgeschlagen. " + err);
+        }
+
+        var length = new FileInfo(plan.OutputPath).Length;
+        progress.Report(new ConversionProgress
+        {
+            Fraction = 1,
+            Finished = true,
+            BytesWritten = length,
+            Status = "Fertig – " + SizeFormatter.FormatBytes(length)
+        });
+    }
+
+    async Task ConvertImageAsync(ConversionPlan plan, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
+    {
+        progress.Report(new ConversionProgress { Status = "Bild wird umgewandelt …", Fraction = 0.1 });
+        await Task.Run(() => ImageConversion.Convert(plan.SourcePath, plan.OutputPath, plan.Profile, cancellationToken), cancellationToken).ConfigureAwait(false);
+        if (!File.Exists(plan.OutputPath)) throw new InvalidOperationException("Die Bilddatei konnte nicht geschrieben werden.");
+        var length = new FileInfo(plan.OutputPath).Length;
+        progress.Report(new ConversionProgress
+        {
+            Fraction = 1,
+            Finished = true,
+            BytesWritten = length,
+            Status = "Fertig – " + SizeFormatter.FormatBytes(length)
+        });
+    }
+
+    static void TryDelete(string path)
+    {
+        try { if (File.Exists(path)) File.Delete(path); }
+        catch (Exception ex) { Log.Error("Unvollständige Ausgabedatei konnte nicht gelöscht werden: " + path, ex); }
+    }
+
+    static long TryLength(string path)
+    {
+        try { return new FileInfo(path).Length; }
+        catch { return 0; }
+    }
+
+    static string TrimError(string stderr)
+    {
+        if (string.IsNullOrWhiteSpace(stderr)) return string.Empty;
+        var lines = stderr.Split('\n')
+            .Select(l => l.Trim())
+            .Where(l => l.Length > 0 && !l.StartsWith("ffmpeg version", StringComparison.OrdinalIgnoreCase)
+                        && !l.StartsWith("  built with", StringComparison.OrdinalIgnoreCase)
+                        && !l.StartsWith("  configuration:", StringComparison.OrdinalIgnoreCase)
+                        && !l.StartsWith("  lib", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        var last = lines.LastOrDefault(l => l.Contains("error", StringComparison.OrdinalIgnoreCase)) ?? lines.LastOrDefault();
+        if (last is null) return string.Empty;
+        return last.Length > 180 ? last[..180] + "…" : last;
+    }
+}

@@ -1,0 +1,9 @@
+﻿<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Convy.App/Convy.App.csproj" />
+    <Project Path="src/Convy.Core/Convy.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Convy.Core.Tests/Convy.Core.Tests.csproj" />
+  </Folder>
+</Solution>
