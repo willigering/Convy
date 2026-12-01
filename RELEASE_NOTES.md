@@ -1,3 +1,8 @@
+## Convy 0.4.2
+
+- Behebt, dass Convy nach einigen Umwandlungen nicht mehr reagierte: die Maus-Überwachung wird regelmäßig erneuert (Windows entfernt sie sonst bei Last) und die Dateisuche kann nicht mehr hängen bleiben.
+- FFmpeg läuft mit niedrigerer Priorität, damit der PC und Convy flüssig bleiben.
+
 ## Convy 0.4.1
 
 - Robusterer Start: Fehler beim Start erscheinen als Meldung statt still zu verschwinden.

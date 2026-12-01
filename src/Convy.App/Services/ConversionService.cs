@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
@@ -123,6 +123,7 @@ internal sealed class ConversionService
         };
 
         if (!proc.Start()) throw new InvalidOperationException("FFmpeg konnte nicht gestartet werden.");
+        try { proc.PriorityClass = ProcessPriorityClass.BelowNormal; } catch { }
         proc.BeginErrorReadLine();
 
         var stdoutTask = Task.Run(async () =>

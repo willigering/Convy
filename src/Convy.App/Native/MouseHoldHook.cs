@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using System.Windows.Threading;
 using Convy.App.Infrastructure;
 using Convy.Core;
@@ -16,6 +16,8 @@ internal sealed class MouseHoldHook : IDisposable
 {
     const uint LLMHF_INJECTED = 0x01;
     const uint WM_QUIT = 0x0012;
+    const uint WM_REHOOK = 0x8001;
+    System.Threading.Timer? _rehookTimer;
 
     readonly Dispatcher _dispatcher;
     readonly NativeMethods.HookProc _mouseProc;
@@ -77,12 +79,19 @@ internal sealed class MouseHoldHook : IDisposable
         if (_thread is not null) return this;
         _thread = new Thread(HookThreadMain) { IsBackground = true, Name = "Convy-Hook" };
         _thread.SetApartmentState(ApartmentState.STA);
+        _thread.Priority = ThreadPriority.Highest;
         _thread.Start();
         _started.Wait(3000);
         if (_mouseHook == IntPtr.Zero)
             Log.Error("Maus-Hook konnte nicht gesetzt werden (SetWindowsHookEx).");
         else
             Log.Info("Maus-Hook aktiv.");
+        // Windows entfernt langsame Low-Level-Hooks still. Deshalb regelmäßig neu setzen.
+        _rehookTimer = new System.Threading.Timer(_ =>
+        {
+            if (_threadId != 0 && !_menuOpen && !_leftDown)
+                NativeMethods.PostThreadMessage(_threadId, WM_REHOOK, UIntPtr.Zero, IntPtr.Zero);
+        }, null, 15_000, 15_000);
         return this;
     }
 
@@ -107,6 +116,7 @@ internal sealed class MouseHoldHook : IDisposable
 
         while (NativeMethods.GetMessage(out var msg, IntPtr.Zero, 0, 0) > 0)
         {
+            if (msg.Message == WM_REHOOK) { Reinstall(); continue; }
             NativeMethods.TranslateMessage(ref msg);
             NativeMethods.DispatchMessage(ref msg);
         }
@@ -114,6 +124,27 @@ internal sealed class MouseHoldHook : IDisposable
         if (_mouseHook != IntPtr.Zero) NativeMethods.UnhookWindowsHookEx(_mouseHook);
         if (_keyHook != IntPtr.Zero) NativeMethods.UnhookWindowsHookEx(_keyHook);
         _mouseHook = _keyHook = IntPtr.Zero;
+    }
+
+    void Reinstall()
+    {
+        try
+        {
+            var module = NativeMethods.GetModuleHandle(null);
+            var m = NativeMethods.SetWindowsHookEx(NativeMethods.WH_MOUSE_LL, _mouseProc, module, 0);
+            var k = NativeMethods.SetWindowsHookEx(NativeMethods.WH_KEYBOARD_LL, _keyProc, module, 0);
+            if (m == IntPtr.Zero || k == IntPtr.Zero)
+            {
+                if (m != IntPtr.Zero) NativeMethods.UnhookWindowsHookEx(m);
+                if (k != IntPtr.Zero) NativeMethods.UnhookWindowsHookEx(k);
+                return;
+            }
+            var om = _mouseHook; var ok = _keyHook;
+            _mouseHook = m; _keyHook = k;
+            if (om != IntPtr.Zero) NativeMethods.UnhookWindowsHookEx(om);
+            if (ok != IntPtr.Zero) NativeMethods.UnhookWindowsHookEx(ok);
+        }
+        catch (Exception ex) { Log.Error("Hook-Erneuerung fehlgeschlagen.", ex); }
     }
 
     IntPtr MouseProc(int nCode, IntPtr wParam, IntPtr lParam)
@@ -262,6 +293,7 @@ internal sealed class MouseHoldHook : IDisposable
     public void Dispose()
     {
         CancelHold();
+        _rehookTimer?.Dispose();
         if (_thread is not null && _threadId != 0)
             NativeMethods.PostThreadMessage(_threadId, WM_QUIT, UIntPtr.Zero, IntPtr.Zero);
         _thread?.Join(1000);

@@ -21,6 +21,7 @@ public partial class App : Application
     UpdateService _updates = null!;
     DispatcherTimer? _updateTimer;
     int _locating;
+    long _locatingSince;
     bool _updateBusy;
     MouseHoldHook? _hook;
     TrayService? _tray;
@@ -209,7 +210,9 @@ public partial class App : Application
     void OnHoldReached(int physicalX, int physicalY)
     {
         if (_paused) return;
-        if (Interlocked.Exchange(ref _locating, 1) == 1) return;
+        // Hängt eine frühere Suche (z. B. UI-Automation einer blockierten App), nach 5 s trotzdem neu versuchen.
+        if (Interlocked.Exchange(ref _locating, 1) == 1 && Environment.TickCount64 - Interlocked.Read(ref _locatingSince) < 5000) return;
+        Interlocked.Exchange(ref _locatingSince, Environment.TickCount64);
         try
         {
             var located = FileLocator.TryGetFileAt(physicalX, physicalY);
