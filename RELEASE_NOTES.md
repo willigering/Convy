@@ -1,3 +1,7 @@
+## Convy 0.4.3
+
+- Neu: Rechtsklick auf eine Video-, Audio- oder Bilddatei → "Mit Convy umwandeln". Unter Windows 11 unter "Weitere Optionen anzeigen" (oder Umschalt+Rechtsklick). Funktioniert ohne Halten der Maustaste.
+
 ## Convy 0.4.2
 
 - Behebt, dass Convy nach einigen Umwandlungen nicht mehr reagierte: die Maus-Überwachung wird regelmäßig erneuert (Windows entfernt sie sonst bei Last) und die Dateisuche kann nicht mehr hängen bleiben.

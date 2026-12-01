@@ -105,8 +105,14 @@ public partial class App : Application
             return;
         }
 
+        var openPath = ArgValue(args, "--open");
         if (!EnsureSingleInstance())
         {
+            if (!string.IsNullOrWhiteSpace(openPath) && ShellIntegration.SendToRunning(openPath))
+            {
+                Shutdown();
+                return;
+            }
             // Eine alte Instanz läuft noch (z. B. nach einem Update): anbieten, sie zu beenden.
             var ask = System.Windows.MessageBox.Show("Convy läuft bereits im Hintergrund, reagiert aber evtl. nicht mehr.\n\nAlte Instanz beenden und neu starten?", "Convy", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (ask != MessageBoxResult.Yes || !ReplaceOldInstances() || !EnsureSingleInstance())
@@ -145,6 +151,10 @@ public partial class App : Application
         Log.Info($"Convy {Version} gestartet. Haltezeit={_settings.HoldMilliseconds} ms portable={AppPaths.IsPortable} Hook={_hook.IsRunning} Windows={Environment.OSVersion.Version}");
         if (!_hook.IsRunning)
             _tray.Notify("Convy", "Die Maus-Überwachung konnte nicht gestartet werden. Details stehen in convy.log.");
+
+        ShellIntegration.Register(AppPaths.ExePath);
+        ShellIntegration.Listen(path => Dispatcher.BeginInvoke(() => OpenFromShell(path)));
+        if (!string.IsNullOrWhiteSpace(openPath)) Dispatcher.BeginInvoke(() => OpenFromShell(openPath));
 
         StartUpdateChecks();
 
@@ -252,6 +262,13 @@ public partial class App : Application
             : RectD.FromCenter(cursorX * scale, cursorY * scale, 64, 80);
 
         OpenMenu(path, center, work, drawPlaceholder: false);
+    }
+
+    void OpenFromShell(string path)
+    {
+        if (!File.Exists(path)) return;
+        var p = System.Windows.Forms.Cursor.Position;
+        OpenMenuAt(path, default, false, p.X, p.Y);
     }
 
     void OpenMenuForFile(string path, bool centered)
