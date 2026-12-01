@@ -42,6 +42,20 @@ jobs:
           Start-Process $exe -ArgumentList '--screenshot', $shots -Wait
           Get-ChildItem $shots -ErrorAction SilentlyContinue | Select-Object Name, Length
 
+      - name: Bildschirmfotos ins Repo übernehmen
+        if: github.ref_type == 'branch' && github.ref_name != 'main'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          if (Test-Path artifacts/screenshots) {
+            Copy-Item artifacts/screenshots/*.png docs/screenshots/ -Force
+            git config user.name 'github-actions'
+            git config user.email 'actions@users.noreply.github.com'
+            git add docs/screenshots
+            git diff --cached --quiet
+            if ($LASTEXITCODE -ne 0) { git commit -m 'Bildschirmfotos aktualisiert'; git push }
+          }
+
       - uses: actions/upload-artifact@v4
         with:
           name: Convy
