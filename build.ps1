@@ -1,5 +1,6 @@
-﻿# Convy Build-Skript (Windows, PowerShell 7+)
-# Erzeugt: artifacts\publish\Convy-0.1.0.exe (portabel, eigenständig)
+# Convy Build-Skript (Windows, PowerShell 7+)
+# Erzeugt: artifacts\publish\Convy.exe (portabel, eigenständig), Convy.exe.sha256 und ein Portable-ZIP.
+# Der feste Dateiname "Convy.exe" ist wichtig: Die Update-Funktion tauscht die EXE am selben Ort aus.
 param(
     [switch]$SkipTests
 )
@@ -8,7 +9,7 @@ Set-Location $PSScriptRoot
 
 [xml]$props = Get-Content Directory.Build.props
 $version = $props.Project.PropertyGroup.Version | Select-Object -First 1
-Write-Host "Convy $version" -ForegroundColor Magenta
+Write-Host "Convy $version" -ForegroundColor Cyan
 
 if (-not $SkipTests) {
     dotnet test tests/Convy.Core.Tests -c Release
@@ -21,10 +22,11 @@ dotnet publish src/Convy.App/Convy.App.csproj -c Release -r win-x64 --self-conta
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o $out
 if ($LASTEXITCODE -ne 0) { throw "Publish fehlgeschlagen" }
 
-Get-ChildItem $out -Filter 'Convy-*.exe' | Remove-Item -Force
-$exe = Join-Path $out "Convy-$version.exe"
-Move-Item (Join-Path $out 'Convy.exe') $exe
+$exe = Join-Path $out 'Convy.exe'
+$hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+Set-Content -Path "$exe.sha256" -Value "$hash  Convy.exe" -Encoding ascii
 Write-Host "EXE: $exe"
+Write-Host "SHA256: $hash"
 
 $portable = Join-Path $PSScriptRoot "artifacts\Convy-$version-portable"
 if (Test-Path $portable) { Remove-Item $portable -Recurse -Force }

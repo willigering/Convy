@@ -1,34 +1,47 @@
-﻿using Convy.App.Infrastructure;
 using System.Runtime.InteropServices;
 using System.Windows.Threading;
+using Convy.App.Infrastructure;
 using Convy.Core;
 
 namespace Convy.App.Native;
 
 /// <summary>
-/// Beobachtet die linke Maustaste. Ein kurzer Klick oder ein Ziehen vor Ablauf der Haltezeit
-/// bleibt unangetastet. Nach 500 ms wird das Menü geöffnet; der Hook bleibt selbst sehr kurz.
+/// Beobachtet die linke Maustaste auf einem eigenen Hook-Thread, damit Windows den Hook nie
+/// wegen einer blockierten Oberfläche entfernt (Timeout bei Low-Level-Hooks).
+/// Ein kurzer Klick oder ein Ziehen vor Ablauf der Haltezeit bleibt unangetastet.
+/// Die Ereignisse <see cref="HoldReached"/> kommen auf einem Threadpool-Thread,
+/// <see cref="EscapePressed"/> und <see cref="ClickOutside"/> auf dem UI-Thread.
 /// </summary>
 internal sealed class MouseHoldHook : IDisposable
 {
+    const uint LLMHF_INJECTED = 0x01;
+    const uint WM_QUIT = 0x0012;
+
     readonly Dispatcher _dispatcher;
     readonly NativeMethods.HookProc _mouseProc;
     readonly NativeMethods.HookProc _keyProc;
+    readonly object _gate = new();
+    readonly ManualResetEventSlim _started = new(false);
+    Thread? _thread;
+    uint _threadId;
     IntPtr _mouseHook;
     IntPtr _keyHook;
-    bool _down;
+    Timer? _timer;
+    volatile bool _leftDown;
     bool _armed;
-    bool _swallowNextUp;
+    volatile bool _swallowNextUp;
     int _downX, _downY;
-    DispatcherTimer? _timer;
+    volatile bool _paused;
+    volatile bool _menuOpen;
+    int _holdMs = LayoutMetrics.DefaultHoldMilliseconds;
 
-    public bool Paused { get; set; }
-    public int HoldMilliseconds { get; set; } = LayoutMetrics.DefaultHoldMilliseconds;
-    public bool MenuOpen { get; set; }
+    public bool Paused { get => _paused; set => _paused = value; }
+    public int HoldMilliseconds { get => _holdMs; set => _holdMs = Math.Clamp(value, LayoutMetrics.MinHoldMilliseconds, LayoutMetrics.MaxHoldMilliseconds); }
+    public bool MenuOpen => _menuOpen;
+    public bool IsRunning => _mouseHook != IntPtr.Zero;
     public Func<int, int, bool>? IsPointOnMenu { get; set; }
 
     public event Action<int, int>? HoldReached;
-    public event Action<int, int>? MenuMouseMove;
     public event Action? EscapePressed;
     public event Action? ClickOutside;
 
@@ -59,154 +72,191 @@ internal sealed class MouseHoldHook : IDisposable
 
     public MouseHoldHook Start()
     {
-        if (_mouseHook != IntPtr.Zero) return this;
-        var module = NativeMethods.GetModuleHandle(null);
-        _mouseHook = NativeMethods.SetWindowsHookEx(NativeMethods.WH_MOUSE_LL, _mouseProc, module, 0);
-        _keyHook = NativeMethods.SetWindowsHookEx(NativeMethods.WH_KEYBOARD_LL, _keyProc, module, 0);
+        if (_thread is not null) return this;
+        _thread = new Thread(HookThreadMain) { IsBackground = true, Name = "Convy-Hook" };
+        _thread.SetApartmentState(ApartmentState.STA);
+        _thread.Start();
+        _started.Wait(3000);
         if (_mouseHook == IntPtr.Zero)
             Log.Error("Maus-Hook konnte nicht gesetzt werden (SetWindowsHookEx).");
+        else
+            Log.Info("Maus-Hook aktiv.");
         return this;
+    }
+
+    void HookThreadMain()
+    {
+        try
+        {
+            _threadId = NativeMethods.GetCurrentThreadId();
+            var module = NativeMethods.GetModuleHandle(null);
+            _mouseHook = NativeMethods.SetWindowsHookEx(NativeMethods.WH_MOUSE_LL, _mouseProc, module, 0);
+            _keyHook = NativeMethods.SetWindowsHookEx(NativeMethods.WH_KEYBOARD_LL, _keyProc, module, 0);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Hook-Thread konnte nicht starten.", ex);
+        }
+        finally
+        {
+            _started.Set();
+        }
+        if (_mouseHook == IntPtr.Zero) return;
+
+        while (NativeMethods.GetMessage(out var msg, IntPtr.Zero, 0, 0) > 0)
+        {
+            NativeMethods.TranslateMessage(ref msg);
+            NativeMethods.DispatchMessage(ref msg);
+        }
+
+        if (_mouseHook != IntPtr.Zero) NativeMethods.UnhookWindowsHookEx(_mouseHook);
+        if (_keyHook != IntPtr.Zero) NativeMethods.UnhookWindowsHookEx(_keyHook);
+        _mouseHook = _keyHook = IntPtr.Zero;
     }
 
     IntPtr MouseProc(int nCode, IntPtr wParam, IntPtr lParam)
     {
-        if (nCode >= 0)
+        try
         {
-            var msg = (int)wParam;
-            var data = Marshal.PtrToStructure<NativeMethods.MSLLHOOKSTRUCT>(lParam);
-            var x = data.Pt.X;
-            var y = data.Pt.Y;
-
-            if (_swallowNextUp && msg == NativeMethods.WM_LBUTTONUP)
+            if (nCode >= 0)
             {
-                _swallowNextUp = false;
-                return (IntPtr)1;
-            }
+                var msg = (int)wParam;
+                var data = Marshal.PtrToStructure<NativeMethods.MSLLHOOKSTRUCT>(lParam);
+                var injected = (data.Flags & LLMHF_INJECTED) != 0;
+                var x = data.Pt.X;
+                var y = data.Pt.Y;
 
-            if (MenuOpen)
-            {
-                if (msg == NativeMethods.WM_MOUSEMOVE)
-                    _dispatcher.BeginInvoke(() => MenuMouseMove?.Invoke(x, y));
-                else if (msg == NativeMethods.WM_LBUTTONDOWN)
+                if (!injected)
                 {
-                    var onMenu = IsPointOnMenu?.Invoke(x, y) ?? false;
-                    if (!onMenu)
+                    if (msg == NativeMethods.WM_LBUTTONDOWN) _leftDown = true;
+                    else if (msg == NativeMethods.WM_LBUTTONUP) _leftDown = false;
+                }
+
+                if (_swallowNextUp && !injected && msg == NativeMethods.WM_LBUTTONUP)
+                {
+                    _swallowNextUp = false;
+                    return (IntPtr)1;
+                }
+
+                if (_menuOpen)
+                {
+                    if (!injected && (msg == NativeMethods.WM_LBUTTONDOWN || msg == NativeMethods.WM_RBUTTONDOWN))
                     {
-                        _dispatcher.BeginInvoke(() => ClickOutside?.Invoke());
+                        var isRight = msg == NativeMethods.WM_RBUTTONDOWN;
+                        _dispatcher.BeginInvoke(() =>
+                        {
+                            var onMenu = !isRight && (IsPointOnMenu?.Invoke(x, y) ?? false);
+                            if (!onMenu) ClickOutside?.Invoke();
+                        });
                     }
                 }
-                else if (msg == NativeMethods.WM_RBUTTONDOWN)
-                    _dispatcher.BeginInvoke(() => ClickOutside?.Invoke());
-            }
-            else if (!Paused)
-            {
-                if (msg == NativeMethods.WM_LBUTTONDOWN)
+                else if (!_paused && !injected)
                 {
-                    _down = true;
-                    _armed = true;
-                    _downX = x;
-                    _downY = y;
-                    _dispatcher.BeginInvoke(StartTimer);
+                    if (msg == NativeMethods.WM_LBUTTONDOWN)
+                    {
+                        lock (_gate)
+                        {
+                            _armed = true;
+                            _downX = x;
+                            _downY = y;
+                            _timer?.Dispose();
+                            _timer = new Timer(OnTimer, null, _holdMs, Timeout.Infinite);
+                        }
+                    }
+                    else if (msg == NativeMethods.WM_MOUSEMOVE)
+                    {
+                        if (_armed && (Math.Abs(x - _downX) >= DragThresholdX || Math.Abs(y - _downY) >= DragThresholdY))
+                            CancelHold();
+                    }
+                    else if (msg == NativeMethods.WM_LBUTTONUP)
+                        CancelHold();
                 }
-                else if (msg == NativeMethods.WM_MOUSEMOVE && _armed && _down)
-                {
-                    if (Math.Abs(x - _downX) >= DragThresholdX || Math.Abs(y - _downY) >= DragThresholdY)
-                        _dispatcher.BeginInvoke(CancelHold);
-                }
-                else if (msg == NativeMethods.WM_LBUTTONUP)
-                    _dispatcher.BeginInvoke(CancelHold);
             }
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Fehler im Maus-Hook.", ex);
         }
         return NativeMethods.CallNextHookEx(_mouseHook, nCode, wParam, lParam);
     }
 
     IntPtr KeyProc(int nCode, IntPtr wParam, IntPtr lParam)
     {
-        if (nCode >= 0 && MenuOpen)
+        try
         {
-            var msg = (int)wParam;
-            if (msg is NativeMethods.WM_KEYDOWN or NativeMethods.WM_SYSKEYDOWN)
+            if (nCode >= 0 && _menuOpen)
             {
-                var data = Marshal.PtrToStructure<NativeMethods.KBDLLHOOKSTRUCT>(lParam);
-                if (data.VkCode == NativeMethods.VK_ESCAPE)
+                var msg = (int)wParam;
+                if (msg is NativeMethods.WM_KEYDOWN or NativeMethods.WM_SYSKEYDOWN)
                 {
-                    _dispatcher.BeginInvoke(() => EscapePressed?.Invoke());
-                    return (IntPtr)1;
+                    var data = Marshal.PtrToStructure<NativeMethods.KBDLLHOOKSTRUCT>(lParam);
+                    if (data.VkCode == NativeMethods.VK_ESCAPE)
+                    {
+                        _dispatcher.BeginInvoke(() => EscapePressed?.Invoke());
+                        return (IntPtr)1;
+                    }
                 }
             }
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Fehler im Tastatur-Hook.", ex);
         }
         return NativeMethods.CallNextHookEx(_keyHook, nCode, wParam, lParam);
     }
 
-    void StartTimer()
+    void OnTimer(object? state)
     {
-        _timer?.Stop();
-        _timer = new DispatcherTimer(DispatcherPriority.Background, _dispatcher)
+        int x, y;
+        lock (_gate)
         {
-            Interval = TimeSpan.FromMilliseconds(Math.Clamp(HoldMilliseconds, LayoutMetrics.MinHoldMilliseconds, LayoutMetrics.MaxHoldMilliseconds))
-        };
-        _timer.Tick += OnTick;
-        _timer.Start();
-    }
-
-    void OnTick(object? sender, EventArgs e)
-    {
-        if (_timer is null) return;
-        _timer.Stop();
-        _timer.Tick -= OnTick;
-        if (!_armed || !_down) return;
-        _armed = false;
-        var x = _downX;
-        var y = _downY;
-        HoldReached?.Invoke(x, y);
+            if (!_armed || !_leftDown) return;
+            _armed = false;
+            x = _downX;
+            y = _downY;
+        }
+        try { HoldReached?.Invoke(x, y); }
+        catch (Exception ex) { Log.Error("Fehler beim Öffnen des Menüs.", ex); }
     }
 
     void CancelHold()
     {
-        _armed = false;
-        _down = false;
-        if (_timer is not null)
+        lock (_gate)
         {
-            _timer.Stop();
-            _timer.Tick -= OnTick;
+            _armed = false;
+            _timer?.Dispose();
             _timer = null;
         }
     }
 
+    /// <summary>
+    /// Menü ist offen. Hält der Nutzer die Taste noch, wird sie künstlich losgelassen, damit das
+    /// Menü die Mausereignisse bekommt. Das echte Loslassen wird danach verschluckt.
+    /// </summary>
     public void NotifyMenuOpened()
     {
-        MenuOpen = true;
-        _armed = false;
-        _swallowNextUp = true;
-        NativeMethods.SynthesizeLeftUp();
-        _down = false;
-        if (_timer is not null)
+        CancelHold();
+        _menuOpen = true;
+        if (_leftDown)
         {
-            _timer.Stop();
-            _timer.Tick -= OnTick;
-            _timer = null;
+            _swallowNextUp = true;
+            NativeMethods.SynthesizeLeftUp();
         }
     }
 
     public void NotifyMenuClosed()
     {
-        MenuOpen = false;
+        _menuOpen = false;
         _swallowNextUp = false;
     }
 
     public void Dispose()
     {
         CancelHold();
-        if (_mouseHook != IntPtr.Zero)
-        {
-            NativeMethods.UnhookWindowsHookEx(_mouseHook);
-            _mouseHook = IntPtr.Zero;
-        }
-        if (_keyHook != IntPtr.Zero)
-        {
-            NativeMethods.UnhookWindowsHookEx(_keyHook);
-            _keyHook = IntPtr.Zero;
-        }
+        if (_thread is not null && _threadId != 0)
+            NativeMethods.PostThreadMessage(_threadId, WM_QUIT, UIntPtr.Zero, IntPtr.Zero);
+        _thread?.Join(1000);
+        _thread = null;
         GC.SuppressFinalize(this);
     }
 }

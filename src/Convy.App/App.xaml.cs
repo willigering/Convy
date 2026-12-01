@@ -1,4 +1,5 @@
-﻿using System.IO;
+using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using Convy.App.Infrastructure;
@@ -13,9 +14,14 @@ namespace Convy.App;
 
 public partial class App : Application
 {
-    public const string Version = "0.1.0";
+    public static string Version { get; } =
+        typeof(App).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "0.2.0";
 
     Mutex? _mutex;
+    UpdateService _updates = null!;
+    DispatcherTimer? _updateTimer;
+    int _locating;
+    bool _updateBusy;
     MouseHoldHook? _hook;
     TrayService? _tray;
     AppSettings _settings = new();
@@ -33,12 +39,30 @@ public partial class App : Application
             Log.Error("Unbehandelte Ausnahme.", ev.Exception);
             ev.Handled = true;
         };
+        AppDomain.CurrentDomain.UnhandledException += (_, ev) => Log.Error("Schwerer Fehler.", ev.ExceptionObject as Exception);
+        TaskScheduler.UnobservedTaskException += (_, ev) => { Log.Error("Aufgabenfehler.", ev.Exception); ev.SetObserved(); };
 
         var args = e.Args;
         Log.Init(AppPaths.DataDirectory);
+        WaitForPreviousInstance(args);
+        UpdateService.CleanupOld();
+        var firstRun = !SettingsStore.Exists(AppPaths.DataDirectory);
         _settings = SettingsStore.Load(AppPaths.DataDirectory);
-        _settings.Autostart = Autostart.IsEnabled();
+        var preview = HasFlag(args, "--screenshot") || HasFlag(args, "--preview") || HasFlag(args, "--selbsttest") || HasFlag(args, "--selftest");
+        if (firstRun && !preview)
+        {
+            // Erster Start: mit Windows starten ist standardmäßig an.
+            _settings.Autostart = true;
+            Autostart.Set(true, AppPaths.ExePath);
+            try { SettingsStore.Save(AppPaths.DataDirectory, _settings); } catch (Exception ex) { Log.Error("Einstellungen konnten nicht gespeichert werden.", ex); }
+        }
+        else
+        {
+            _settings.Autostart = Autostart.IsEnabled();
+            if (_settings.Autostart && !preview) Autostart.Set(true, AppPaths.ExePath); // Pfad nachziehen, falls die EXE verschoben wurde
+        }
         _paused = _settings.Paused;
+        _updates = new UpdateService(System.Version.TryParse(Version, out var cur) ? cur : new System.Version(0, 2, 0));
         _conversion = new ConversionService(AppPaths.AppDirectory, AppPaths.DataDirectory, () => _settings.FfmpegPath);
 
         if (HasFlag(args, "--screenshot") || HasFlag(args, "--preview"))
@@ -76,6 +100,7 @@ public partial class App : Application
 
         _tray = new TrayService
         {
+            CheckUpdates = () => _ = CheckForUpdatesAsync(manual: true),
             TestFile = StartFileTest,
             OpenSettings = ShowSettings,
             Quit = Shutdown,
@@ -95,7 +120,11 @@ public partial class App : Application
         _hook.EscapePressed += CloseMenu;
         _hook.ClickOutside += CloseMenu;
         _hook.Start();
-        Log.Info($"Convy {Version} gestartet. Haltezeit={_settings.HoldMilliseconds} ms portable={AppPaths.IsPortable}");
+        Log.Info($"Convy {Version} gestartet. Haltezeit={_settings.HoldMilliseconds} ms portable={AppPaths.IsPortable} Hook={_hook.IsRunning} Windows={Environment.OSVersion.Version}");
+        if (!_hook.IsRunning)
+            _tray.Notify("Convy", "Die Maus-Überwachung konnte nicht gestartet werden. Details stehen in convy.log.");
+
+        StartUpdateChecks();
 
         if (HasFlag(args, "--test-file"))
         {
@@ -103,6 +132,19 @@ public partial class App : Application
             if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
                 Dispatcher.BeginInvoke(() => OpenMenuForFile(path, centered: true));
         }
+    }
+
+    static void WaitForPreviousInstance(string[] args)
+    {
+        var value = ArgValue(args, "--wait-pid");
+        if (!int.TryParse(value, out var pid)) return;
+        try
+        {
+            using var old = Process.GetProcessById(pid);
+            old.WaitForExit(20_000);
+        }
+        catch (ArgumentException) { /* Prozess ist bereits beendet */ }
+        catch (Exception ex) { Log.Error("Warten auf alte Instanz fehlgeschlagen.", ex); }
     }
 
     bool EnsureSingleInstance()
@@ -123,12 +165,34 @@ public partial class App : Application
         _tray?.RefreshPauseText();
     }
 
+    /// <summary>Läuft auf einem Threadpool-Thread: die Suche nach der Datei darf die Oberfläche nicht blockieren.</summary>
     void OnHoldReached(int physicalX, int physicalY)
     {
         if (_paused) return;
-        var located = FileLocator.TryGetFileAt(physicalX, physicalY);
-        if (located is null || !FileClassifier.IsSupported(located.Path)) return;
-        OpenMenuAt(located.Path, located.BoundsPhysical, located.BoundsAreExact, physicalX, physicalY);
+        if (Interlocked.Exchange(ref _locating, 1) == 1) return;
+        try
+        {
+            var located = FileLocator.TryGetFileAt(physicalX, physicalY);
+            if (located is null) return;
+            if (!FileClassifier.IsSupported(located.Path))
+            {
+                Log.Info("Dateityp nicht unterstützt: " + located.Path);
+                return;
+            }
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (_paused) return;
+                OpenMenuAt(located.Path, located.BoundsPhysical, located.BoundsAreExact, physicalX, physicalY);
+            });
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Datei-Erkennung fehlgeschlagen.", ex);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _locating, 0);
+        }
     }
 
     void OpenMenuAt(string path, RectD boundsPhysical, bool exact, int cursorX, int cursorY)
@@ -193,60 +257,189 @@ public partial class App : Application
         _hook?.NotifyMenuClosed();
     }
 
-    void OnProfileChosen(ConversionPlan plan)
+    async void OnProfileChosen(ConversionPlan plan)
     {
         CloseMenu();
-        if (_conversion.NeedsFfmpeg(plan) && _conversion.LocateFfmpeg() is null)
+        try
         {
-            MessageCard.Show(
-                "FFmpeg fehlt",
-                "Für Video- und Audio-Umwandlungen wird FFmpeg benötigt. Bilder funktionieren ohne FFmpeg. Unter Einstellungen können Sie den Pfad zu ffmpeg.exe festlegen.");
-            return;
+            if (_conversion.NeedsFfmpeg(plan) && _conversion.LocateFfmpeg() is null)
+            {
+                var download = MessageCard.Ask(
+                    "FFmpeg fehlt",
+                    "Für Video- und Audio-Umwandlungen braucht Convy FFmpeg. Soll es jetzt heruntergeladen werden (ca. 150 MB, einmalig)? Bilder funktionieren auch ohne.",
+                    "Herunterladen", "Später");
+                if (!download) return;
+                if (!await DownloadFfmpegAsync() || _conversion.LocateFfmpeg() is null) return;
+            }
+
+            var dest = OutputNaming.BuildPath(plan.SourcePath, plan.Format, plan.Profile, _settings);
+            if (_settings.OutputMode == OutputMode.AskEachTime)
+            {
+                var dlg = new SaveFileDialog
+                {
+                    Title = "Speichern als …",
+                    InitialDirectory = Path.GetDirectoryName(dest) ?? "",
+                    FileName = Path.GetFileName(dest),
+                    AddExtension = true,
+                    DefaultExt = plan.Format.Extension.TrimStart('.'),
+                    Filter = FilterFor(plan.Format),
+                    OverwritePrompt = true
+                };
+                if (dlg.ShowDialog() != true) return;
+                dest = dlg.FileName;
+                if (OutputPaths.SamePath(plan.SourcePath, dest))
+                    dest = OutputPaths.AvoidOverwrite(plan.SourcePath, dest);
+            }
+
+            await RunConversionAsync(plan with { OutputPath = dest });
         }
-
-        var dlg = new SaveFileDialog
+        catch (Exception ex)
         {
-            Title = "Speichern als …",
-            InitialDirectory = Path.GetDirectoryName(plan.OutputPath) ?? "",
-            FileName = Path.GetFileName(plan.OutputPath),
-            AddExtension = true,
-            DefaultExt = plan.Format.Extension.TrimStart('.'),
-            Filter = FilterFor(plan.Format),
-            OverwritePrompt = true
-        };
-        if (dlg.ShowDialog() != true) return;
-
-        var dest = dlg.FileName;
-        if (OutputPaths.SamePath(plan.SourcePath, dest))
-        {
-            dest = OutputPaths.AvoidOverwrite(plan.SourcePath, dest);
-            MessageCard.Show(
-                "Original bleibt erhalten",
-                "Die Originaldatei wird nicht überschrieben. Die Umwandlung wird unter folgendem Namen gespeichert:\n" + Path.GetFileName(dest));
+            Log.Error("Umwandlung konnte nicht gestartet werden.", ex);
+            MessageCard.Show("Fehler", "Die Umwandlung konnte nicht gestartet werden: " + ex.Message);
         }
-
-        var final = plan with { OutputPath = dest };
-        _ = RunConversionAsync(final);
     }
 
     async Task RunConversionAsync(ConversionPlan plan)
     {
-        var progress = new ProgressWindow(Path.GetFileName(plan.OutputPath));
-        progress.Show();
-        var reporter = new Progress<ConversionProgress>(p => progress.Report(p));
+        var name = Path.GetFileName(plan.OutputPath);
+        ProgressWindow? progress = null;
+        if (_settings.ShowProgressWindow)
+        {
+            progress = new ProgressWindow(name);
+            progress.Show();
+        }
+        var reporter = new Progress<ConversionProgress>(p => progress?.Report(p));
         try
         {
-            await _conversion.ConvertAsync(plan, reporter, progress.Token).ConfigureAwait(true);
+            await _conversion.ConvertAsync(plan, reporter, progress?.Token ?? CancellationToken.None).ConfigureAwait(true);
+            Log.Info("Umwandlung fertig: " + plan.OutputPath);
+            if (_settings.NotifyWhenDone)
+                _tray?.Notify("Convy – fertig", name + " liegt jetzt neben dem Original. Klicken zum Anzeigen.", () => RevealInExplorer(plan.OutputPath));
         }
         catch (OperationCanceledException)
         {
-            progress.MarkCancelled();
+            progress?.MarkCancelled();
         }
         catch (Exception ex)
         {
             Log.Error("Umwandlung fehlgeschlagen.", ex);
-            progress.MarkFailed(ex.Message);
+            if (progress is not null) progress.MarkFailed(ex.Message);
+            else MessageCard.Show("Umwandlung fehlgeschlagen", ex.Message);
         }
+    }
+
+    static void RevealInExplorer(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+                Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { "/select,", path }, UseShellExecute = true });
+        }
+        catch (Exception ex) { Log.Error("Explorer konnte nicht geöffnet werden.", ex); }
+    }
+
+    async Task<bool> DownloadFfmpegAsync()
+    {
+        var progress = new ProgressWindow("ffmpeg.exe", "FFmpeg herunterladen");
+        progress.Show();
+        try
+        {
+            var reporter = new Progress<double>(f => progress.Report(new ConversionProgress { Fraction = f, Status = $"{f * 100:0} %" }));
+            await FfmpegDownloader.DownloadAsync(reporter, progress.Token).ConfigureAwait(true);
+            progress.Report(new ConversionProgress { Fraction = 1, Finished = true, Status = "FFmpeg ist bereit." });
+            _settingsWindow?.SetFfmpegStatus(FfmpegStatusText());
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            progress.MarkCancelled();
+            return false;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("FFmpeg-Download fehlgeschlagen.", ex);
+            progress.MarkFailed("Der Download ist fehlgeschlagen: " + ex.Message);
+            return false;
+        }
+    }
+
+    // ---- Updates
+
+    void StartUpdateChecks()
+    {
+        _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(6) };
+        _updateTimer.Tick += (_, _) => _ = CheckForUpdatesAsync(manual: false);
+        _updateTimer.Start();
+        var first = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+        first.Tick += (_, _) =>
+        {
+            first.Stop();
+            _ = CheckForUpdatesAsync(manual: false);
+        };
+        first.Start();
+    }
+
+    async Task CheckForUpdatesAsync(bool manual)
+    {
+        if (_updateBusy) return;
+        if (!manual && !_settings.CheckForUpdates) return;
+        _updateBusy = true;
+        try
+        {
+            if (_updates.Installed)
+            {
+                if (manual) _tray?.Notify("Convy", "Update " + _updates.InstalledVersionText + " ist installiert. Neu starten, um es zu nutzen.", RestartForUpdate);
+                return;
+            }
+            var info = await _updates.CheckAsync().ConfigureAwait(true);
+            _settings.LastUpdateCheckUtc = DateTime.UtcNow;
+            if (info is null)
+            {
+                if (manual) _tray?.Notify("Convy", "Du hast die neueste Version (" + Version + ").");
+                return;
+            }
+
+            if (_settings.InstallUpdatesAutomatically || manual)
+            {
+                _tray?.Notify("Convy", "Update " + info.Tag + " wird geladen …");
+                if (await _updates.DownloadAndInstallAsync().ConfigureAwait(true))
+                {
+                    _tray?.SetUpdateItem("Neu starten (Update " + info.Tag + ")", RestartForUpdate);
+                    _tray?.Notify("Convy " + info.Tag + " ist installiert", "Klicken zum Neustart, sonst gilt es beim nächsten Start.", RestartForUpdate);
+                }
+                else
+                {
+                    _tray?.SetUpdateItem("Update " + info.Tag + " im Browser öffnen", () => OpenUrl(info.PageUrl));
+                    _tray?.Notify("Convy", "Das Update konnte nicht automatisch installiert werden. Klicken, um die Seite zu öffnen.", () => OpenUrl(info.PageUrl));
+                }
+            }
+            else
+            {
+                _tray?.SetUpdateItem("Update " + info.Tag + " installieren", () => _ = CheckForUpdatesAsync(manual: true));
+                _tray?.Notify("Convy", "Update " + info.Tag + " ist verfügbar.", () => _ = CheckForUpdatesAsync(manual: true));
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Update-Ablauf fehlgeschlagen.", ex);
+        }
+        finally
+        {
+            _updateBusy = false;
+        }
+    }
+
+    void RestartForUpdate()
+    {
+        UpdateService.RestartApp();
+        Shutdown();
+    }
+
+    static void OpenUrl(string url)
+    {
+        try { if (!string.IsNullOrWhiteSpace(url)) Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (Exception ex) { Log.Error("Link konnte nicht geöffnet werden.", ex); }
     }
 
     static string FilterFor(OutputFormat format)
@@ -273,7 +466,9 @@ public partial class App : Application
             _settingsWindow.Activate();
             return;
         }
-        _settingsWindow = new SettingsWindow(_settings, AppPaths.DataDirectory, FfmpegStatusText(), OnSettingsChanged);
+        _settingsWindow = new SettingsWindow(_settings, AppPaths.DataDirectory, FfmpegStatusText(), OnSettingsChanged,
+            downloadFfmpeg: () => _ = DownloadFfmpegAsync(),
+            checkUpdates: () => _ = CheckForUpdatesAsync(manual: true));
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
     }
@@ -312,8 +507,8 @@ public partial class App : Application
             var ok = layout.Categories.Count == 3 && layout.Formats.Count == 3 && layout.Profiles.Count == 2
                      && layout.OverlayBounds.IsFullyInside(layout.WorkArea);
             File.WriteAllText(path, ok
-                ? "Convy 0.1.0 Selbsttest: in Ordnung.\r\nKategorien, Layout und Schätzung sind bereit.\r\n"
-                : "Convy 0.1.0 Selbsttest: Layoutfehler.\r\n");
+                ? $"Convy {Version} Selbsttest: in Ordnung.\r\nKategorien, Layout und Schätzung sind bereit.\r\n"
+                : $"Convy {Version} Selbsttest: Layoutfehler.\r\n");
             Environment.ExitCode = ok ? 0 : 2;
         }
         catch (Exception ex)
@@ -325,6 +520,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _updateTimer?.Stop();
         CloseMenu();
         _hook?.Dispose();
         _tray?.Dispose();

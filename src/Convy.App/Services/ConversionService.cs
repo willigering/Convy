@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
@@ -34,7 +34,7 @@ internal sealed class ConversionService
     {
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         return FfmpegLocator.Locate(_configuredFfmpeg(), _appDirectory, local)
-            ?? FfmpegLocator.Locate(_configuredFfmpeg(), _dataDirectory, _dataDirectory);
+            ?? FfmpegLocator.Locate(null, Path.Combine(_dataDirectory, "ffmpeg"), null);
     }
 
     public MediaInfo? Probe(string path)

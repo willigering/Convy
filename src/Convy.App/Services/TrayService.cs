@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using Convy.App.Infrastructure;
 using WinForms = System.Windows.Forms;
 
@@ -9,6 +9,10 @@ internal sealed class TrayService : IDisposable
     readonly WinForms.NotifyIcon _icon;
     readonly WinForms.ToolStripMenuItem _pauseItem;
 
+    readonly WinForms.ToolStripMenuItem _updateItem;
+    Action? _updateAction;
+
+    public Action? CheckUpdates { get; set; }
     public Action? TestFile { get; set; }
     public Action? OpenSettings { get; set; }
     public Action? Quit { get; set; }
@@ -36,6 +40,10 @@ internal sealed class TrayService : IDisposable
         var menu = new WinForms.ContextMenuStrip();
         menu.Items.Add("Convy testen (Datei wählen)", null, (_, _) => TestFile?.Invoke());
         menu.Items.Add("Einstellungen", null, (_, _) => OpenSettings?.Invoke());
+        _updateItem = new WinForms.ToolStripMenuItem("Update installieren") { Visible = false };
+        _updateItem.Click += (_, _) => _updateAction?.Invoke();
+        menu.Items.Add(_updateItem);
+        menu.Items.Add("Nach Updates suchen", null, (_, _) => CheckUpdates?.Invoke());
         menu.Items.Add(new WinForms.ToolStripSeparator());
         _pauseItem = new WinForms.ToolStripMenuItem("Pausieren");
         _pauseItem.Click += (_, _) => TogglePause?.Invoke();
@@ -50,6 +58,29 @@ internal sealed class TrayService : IDisposable
     }
 
     public void Show() => _icon.Visible = true;
+
+    /// <summary>Zeigt oder versteckt den Menüpunkt für ein bereitstehendes Update.</summary>
+    public void SetUpdateItem(string? text, Action? action)
+    {
+        _updateAction = action;
+        _updateItem.Text = text ?? "";
+        _updateItem.Visible = text is not null;
+    }
+
+    public void Notify(string title, string text, Action? onClick = null)
+    {
+        try
+        {
+            void Handler(object? s, EventArgs e)
+            {
+                _icon.BalloonTipClicked -= Handler;
+                onClick?.Invoke();
+            }
+            if (onClick is not null) _icon.BalloonTipClicked += Handler;
+            _icon.ShowBalloonTip(5000, title, text, WinForms.ToolTipIcon.Info);
+        }
+        catch (Exception ex) { Log.Error("Benachrichtigung fehlgeschlagen.", ex); }
+    }
 
     public void RefreshPauseText()
     {

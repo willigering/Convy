@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -293,6 +293,7 @@ internal sealed class RadialMenuWindow : Window
             FontWeight = FontWeights.SemiBold,
             FontSize = 16.5,
             Foreground = Brushes.White,
+            Effect = Theme.TextShadow(),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             IsHitTestVisible = false
@@ -311,6 +312,7 @@ internal sealed class RadialMenuWindow : Window
             FontWeight = FontWeights.SemiBold,
             FontSize = 13.5,
             Foreground = Brushes.White,
+            Effect = Theme.TextShadow(),
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis
         };
@@ -327,7 +329,7 @@ internal sealed class RadialMenuWindow : Window
                 FontFamily = Theme.Inter,
                 FontSize = 10.5,
                 FontWeight = FontWeights.Medium,
-                Foreground = active ? Theme.TagBrush : Theme.MuteBrush,
+                Foreground = Theme.TagBrush,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(8, 0, 0, 0)
             };
@@ -347,6 +349,7 @@ internal sealed class RadialMenuWindow : Window
             FontSize = 13.5,
             FontWeight = FontWeights.Medium,
             Foreground = Theme.EstimateBrush,
+            Effect = Theme.TextShadow(),
             HorizontalAlignment = HorizontalAlignment.Center,
             TextAlignment = TextAlignment.Center,
             Width = rect.Width,

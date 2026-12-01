@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Automation;
@@ -21,39 +21,31 @@ internal static class FileLocator
         {
             var hwnd = NativeMethods.WindowFromPoint(new NativeMethods.POINT { X = physicalX, Y = physicalY });
             var role = ClassifyWindow(hwnd);
+            Log.Info($"Haltezeit erreicht bei {physicalX},{physicalY}: Fenster={NativeMethods.GetClass(hwnd)} Rolle={role}");
             if (role == WindowRole.Other) return null;
 
-            string? folder = role == WindowRole.Desktop ? DesktopFolder() : null;
-            folder ??= TryGetExplorerFolder(hwnd);
+            TryUiAutomation(physicalX, physicalY, out var name, out var rect);
+            var folders = new List<string>();
+            if (role == WindowRole.Desktop) folders.AddRange(DesktopFolders());
+            else folders.AddRange(ExplorerFolders(hwnd));
 
-            string? name = null;
-            RectD? rect = null;
-            TryUiAutomation(physicalX, physicalY, out name, out rect);
-
-            if (folder is not null && name is not null)
+            if (name is not null)
             {
-                var path = ResolveInFolder(folder, name);
-                if (path is not null)
-                    return new LocatedFile(path, rect ?? FallbackRect(physicalX, physicalY), System.IO.Path.GetFileName(path), rect is not null);
-            }
-
-            if (role == WindowRole.Desktop && name is not null)
-            {
-                foreach (var desktop in DesktopFolders())
+                foreach (var folder in folders)
                 {
-                    var path = ResolveInFolder(desktop, name);
+                    var path = ResolveInFolder(folder, name);
                     if (path is not null)
                         return new LocatedFile(path, rect ?? FallbackRect(physicalX, physicalY), System.IO.Path.GetFileName(path), rect is not null);
                 }
             }
 
-            // Fallback: genau eine ausgewählte Datei im Explorer-Fenster
-            if (folder is not null)
+            if (role == WindowRole.Explorer)
             {
-                var selected = TryGetSingleSelectedFile(hwnd, folder);
+                var selected = TryGetSingleSelectedFile(hwnd);
                 if (selected is not null)
                     return new LocatedFile(selected, rect ?? FallbackRect(physicalX, physicalY), System.IO.Path.GetFileName(selected), rect is not null);
             }
+            Log.Info($"Keine Datei gefunden (Name='{name}', Ordner={folders.Count}).");
         }
         catch (Exception ex)
         {
@@ -111,27 +103,31 @@ internal static class FileLocator
         return name.Length == 0 ? null : name;
     }
 
-    static string? TryGetExplorerFolder(IntPtr hwnd)
+    /// <summary>Alle Explorer-Ordner, die zu diesem Fenster gehören (Windows 11: mehrere Tabs).</summary>
+    static List<string> ExplorerFolders(IntPtr hwnd)
     {
+        var result = new List<string>();
         try
         {
-            var root = NativeMethods.WalkRoot(hwnd);
+            var ancestors = new HashSet<long>(NativeMethods.WalkUp(hwnd).Select(h => h.ToInt64()));
+            var root = NativeMethods.WalkRoot(hwnd).ToInt64();
+            ancestors.Add(root);
             var shellType = Type.GetTypeFromProgID("Shell.Application");
-            if (shellType is null) return null;
+            if (shellType is null) return result;
             dynamic shell = Activator.CreateInstance(shellType)!;
-            var windows = shell.Windows();
+            dynamic windows = shell.Windows();
             var count = (int)windows.Count;
             for (var i = 0; i < count; i++)
             {
                 try
                 {
                     dynamic window = windows.Item(i);
-                    int handle;
-                    try { handle = (int)window.HWND; }
+                    long handle;
+                    try { handle = (long)(int)window.HWND; }
                     catch { continue; }
-                    if (handle != root.ToInt32() && handle != hwnd.ToInt32()) continue;
+                    if (!ancestors.Contains(handle)) continue; // anderes Explorer-Fenster
                     var path = FolderPathFromWindow(window);
-                    if (path is not null) return path;
+                    if (path is not null && !result.Contains(path, StringComparer.OrdinalIgnoreCase)) result.Add(path);
                 }
                 catch { /* einzelnes Fenster überspringen */ }
             }
@@ -140,31 +136,32 @@ internal static class FileLocator
         {
             Log.Error("IShellWindows-Abfrage fehlgeschlagen.", ex);
         }
-        return null;
+        return result;
     }
 
-    static string? TryGetSingleSelectedFile(IntPtr hwnd, string folder)
+    static string? TryGetSingleSelectedFile(IntPtr hwnd)
     {
         try
         {
-            var root = NativeMethods.WalkRoot(hwnd);
+            var ancestors = new HashSet<long>(NativeMethods.WalkUp(hwnd).Select(h => h.ToInt64()));
+            ancestors.Add(NativeMethods.WalkRoot(hwnd).ToInt64());
             var shellType = Type.GetTypeFromProgID("Shell.Application");
             if (shellType is null) return null;
             dynamic shell = Activator.CreateInstance(shellType)!;
-            var windows = shell.Windows();
+            dynamic windows = shell.Windows();
             var count = (int)windows.Count;
             for (var i = 0; i < count; i++)
             {
                 try
                 {
                     dynamic window = windows.Item(i);
-                    int handle;
-                    try { handle = (int)window.HWND; }
+                    long handle;
+                    try { handle = (long)(int)window.HWND; }
                     catch { continue; }
-                    if (handle != root.ToInt32() && handle != hwnd.ToInt32()) continue;
+                    if (!ancestors.Contains(handle)) continue;
                     dynamic document = window.Document;
                     dynamic selected = document.SelectedItems();
-                    if ((int)selected.Count != 1) return null;
+                    if ((int)selected.Count != 1) continue;
                     dynamic item = selected.Item(0);
                     var path = item.Path as string;
                     if (!string.IsNullOrWhiteSpace(path) && File.Exists(path)) return path;

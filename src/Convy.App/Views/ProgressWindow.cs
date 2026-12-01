@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Convy.App.Services;
@@ -18,7 +18,7 @@ internal sealed class ProgressWindow : GlassWindowBase
     public CancellationToken Token => _cts.Token;
     public bool WasCancelled { get; private set; }
 
-    public ProgressWindow(string fileName) : base("Umwandlung", 440, 250)
+    public ProgressWindow(string fileName, string title = "Umwandlung") : base(title, 440, 250)
     {
         _file = new TextBlock
         {

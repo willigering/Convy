@@ -1,6 +1,10 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 
 namespace Convy.Core;
+
+public enum OutputMode { NextToOriginal, AskEachTime, FixedFolder }
+
+public enum NameNoteMode { Profile, Custom, None }
 
 public sealed class AppSettings
 {
@@ -9,10 +13,28 @@ public sealed class AppSettings
     public string? FfmpegPath { get; set; }
     public bool Paused { get; set; }
 
+    /// <summary>Wohin die Umwandlung gespeichert wird. Standard: neben das Original.</summary>
+    public OutputMode OutputMode { get; set; } = OutputMode.NextToOriginal;
+    public string? OutputFolder { get; set; }
+
+    /// <summary>Kurzer Vermerk im Dateinamen, was geändert wurde.</summary>
+    public NameNoteMode NameNote { get; set; } = NameNoteMode.Profile;
+    public string CustomNote { get; set; } = "_convy";
+
+    public bool CheckForUpdates { get; set; } = true;
+    public bool InstallUpdatesAutomatically { get; set; } = true;
+    public DateTime? LastUpdateCheckUtc { get; set; }
+
+    public bool ShowProgressWindow { get; set; } = true;
+    public bool NotifyWhenDone { get; set; } = true;
+
     public void Normalize()
     {
         HoldMilliseconds = Math.Clamp(HoldMilliseconds, LayoutMetrics.MinHoldMilliseconds, LayoutMetrics.MaxHoldMilliseconds);
         if (string.IsNullOrWhiteSpace(FfmpegPath)) FfmpegPath = null;
+        if (string.IsNullOrWhiteSpace(OutputFolder)) OutputFolder = null;
+        if (CustomNote is null) CustomNote = "_convy";
+        if (OutputMode == OutputMode.FixedFolder && OutputFolder is null) OutputMode = OutputMode.NextToOriginal;
     }
 }
 
@@ -21,8 +43,11 @@ public static class SettingsStore
     static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
     };
+
+    public static bool Exists(string directory) => File.Exists(Path.Combine(directory, "settings.json"));
 
     public static string DataDirectory(bool portable, string appDirectory, string localAppData)
     {

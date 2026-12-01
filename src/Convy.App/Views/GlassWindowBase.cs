@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -27,7 +27,7 @@ internal class GlassWindowBase : Window
         var card = new Border
         {
             CornerRadius = new CornerRadius(16),
-            Background = Theme.InactiveFill(),
+            Background = Theme.PanelFill(),
             BorderBrush = Theme.InactiveBorder,
             BorderThickness = new Thickness(1),
             Effect = Theme.IdleShadow(),
@@ -74,7 +74,7 @@ internal class GlassWindowBase : Window
                 NativeMethods.RoundCorners(src.Handle);
                 NativeMethods.UseDarkMode(src.Handle);
                 // Getöntes Acryl, Fallback ist das gemalte Milchglas.
-                NativeMethods.TryEnableAcrylic(src.Handle, 0xD12A2E3F);
+                NativeMethods.TryEnableAcrylic(src.Handle, 0x80553A22);
             }
         };
     }

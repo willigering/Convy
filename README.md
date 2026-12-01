@@ -1,6 +1,6 @@
-﻿# Convy
+# Convy
 
-**Dateien im Explorer umwandeln, ohne den Blick zu verlieren.** Ein schwebendes Kachel-Menü für Windows 10 und 11. Version **0.1.0**.
+**Dateien im Explorer umwandeln, ohne den Blick zu verlieren.** Ein schwebendes Kachel-Menü für Windows 10 und 11. Version **0.2.0**.
 
 > Made by Gering Digital · © 2026 Willi Gering · MIT-Lizenz
 
@@ -23,11 +23,11 @@ Auf der ersten Ebene stehen nur Symbole: Filmstreifen (Video), Wellenform (Audio
 
 Fahren Sie über eine Kategorie, klappen ihre Formate nach außen auf (zum Beispiel MP3, WAV, FLAC). Am Format erscheinen Profile wie „Hohe Qualität“ oder „Kleine Datei“, mit geschätzter Ausgabegröße, sobald sie sich zuverlässig berechnen lässt – sonst erscheint die tatsächliche Größe nach der Umwandlung. Eine reduzierte Bitrate oder Auflösung steht direkt am Profil.
 
-Ein Klick auf das Profil öffnet **Speichern als …**. Der ursprüngliche Dateiname mit der neuen Endung wird vorgeschlagen. Die Originaldatei bleibt immer erhalten. Längere Umwandlungen zeigen Fortschritt und **Abbrechen**.
+Ein Klick auf das Profil startet die Umwandlung. Das Ergebnis liegt **neben dem Original** mit kurzem Vermerk im Namen (z. B. `Urlaub_kleine-datei-720p.mp4`). Die Originaldatei bleibt immer erhalten. In den Einstellungen lässt sich Speicherort und Vermerk ändern. Längere Umwandlungen zeigen Fortschritt und **Abbrechen**.
 
 ## Installation
 
-**Portable:** `Convy-0.1.0.exe` an einen beliebigen Ort kopieren und starten. Es wird nichts installiert, .NET ist eingebaut. Convy erscheint im Infobereich.
+**Portable:** `Convy.exe` an einen beliebigen Ort kopieren und starten. Es wird nichts installiert, .NET ist eingebaut. Convy erscheint im Infobereich und startet ab dann mit Windows (abschaltbar). Neue Versionen holt sich Convy selbst über GitHub-Releases.
 
 - Ohne weitere Datei liegen die Einstellungen unter `%LOCALAPPDATA%\Convy`.
 - Liegt neben der EXE eine Datei `portable.txt` (im Portable-ZIP enthalten), landen die Daten im Ordner `Convy-Daten` neben der EXE.
@@ -37,7 +37,8 @@ Ein Klick auf das Profil öffnet **Speichern als …**. Der ursprüngliche Datei
 **Infobereich-Menü**
 
 - *Convy testen (Datei wählen)* – öffnet das Menü in der Bildschirmmitte, auch ohne Explorer.
-- *Einstellungen* – Haltezeit (350–800 ms), Autostart, FFmpeg-Pfad.
+- *Einstellungen* – Haltezeit, Autostart, Speicherort, Namensvermerk, Updates, FFmpeg.
+- *Nach Updates suchen*
 - *Pausieren / Fortsetzen*
 - *Beenden*
 
@@ -53,7 +54,7 @@ Ein Klick auf das Profil öffnet **Speichern als …**. Der ursprüngliche Datei
 
 **Video und Audio** brauchen **FFmpeg** (und idealerweise `ffprobe.exe` daneben). Convy liefert FFmpeg nicht mit. Legen Sie `ffmpeg.exe` an einen dieser Orte:
 
-1. Neben `Convy-0.1.0.exe`
+1. Neben `Convy.exe`
 2. Unter Einstellungen als gewählten Pfad
 3. In `%LOCALAPPDATA%\Convy\ffmpeg\`
 4. Oder in den Suchpfad (`PATH`)
@@ -82,9 +83,9 @@ Voraussetzungen: .NET 10 SDK, Windows (zum Starten der Oberfläche). Bauen:
 pwsh ./build.ps1
 ```
 
-Das Skript führt die Tests aus und erzeugt `artifacts\publish\Convy-0.1.0.exe` sowie ein Portable-ZIP. Alte `Convy-*.exe` im Zielordner werden entfernt.
+Das Skript führt die Tests aus und erzeugt `artifacts\publish\Convy.exe` (mit `.sha256`) sowie ein Portable-ZIP. Ein Tag `vX.Y.Z` löst über GitHub Actions den Build und das Release aus.
 
-`Convy-0.1.0.exe --selbsttest` schreibt `convy-selbsttest.txt` neben die EXE. `Convy-0.1.0.exe --preview` zeigt das Menü mit einer Beispieldatei.
+`Convy.exe --selbsttest` schreibt `convy-selbsttest.txt` neben die EXE. `Convy.exe --preview` zeigt das Menü mit einer Beispieldatei.
 
 ## Lizenz
 

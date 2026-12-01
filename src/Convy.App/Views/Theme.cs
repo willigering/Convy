@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -10,11 +10,11 @@ internal static class Theme
 {
     public static readonly FontFamily Inter = new(new Uri("pack://application:,,,/"), "./Fonts/#Inter");
 
-    public static readonly Color Lilac = Color.FromRgb(0xA7, 0x8B, 0xFA);
-    public static readonly Color LilacDeep = Color.FromRgb(0x8B, 0x5C, 0xF6);
-    public static readonly Color LilacBorder = Color.FromRgb(0xC4, 0xB5, 0xFD);
-    public static readonly Color EstimateText = Color.FromRgb(0xC9, 0xC4, 0xD8);
-    public static readonly Color TagText = Color.FromRgb(0xC4, 0xB5, 0xFD);
+    public static readonly Color Lilac = Color.FromRgb(0x8F, 0xD3, 0xFF);
+    public static readonly Color LilacDeep = Color.FromRgb(0x4F, 0xA8, 0xF0);
+    public static readonly Color LilacBorder = Color.FromRgb(0xD6, 0xEF, 0xFF);
+    public static readonly Color EstimateText = Color.FromRgb(0xEA, 0xF6, 0xFF);
+    public static readonly Color TagText = Color.FromRgb(0xD6, 0xEF, 0xFF);
     public static readonly Color SelectionFill = Color.FromArgb(0x55, 0x4C, 0xC2, 0xFF);
     public static readonly Color SelectionBorder = Color.FromRgb(0x7D, 0xC8, 0xF5);
 
@@ -23,9 +23,9 @@ internal static class Theme
     public static readonly Brush EstimateBrush = new SolidColorBrush(EstimateText);
     public static readonly Brush TagBrush = new SolidColorBrush(TagText);
     public static readonly Brush WhiteBrush = Brushes.White;
-    public static readonly Brush MuteBrush = new SolidColorBrush(Color.FromRgb(0x9A, 0x96, 0xB0));
+    public static readonly Brush MuteBrush = new SolidColorBrush(Color.FromRgb(0xC2, 0xD6, 0xE6));
 
-    public static readonly Brush InactiveBorder = new SolidColorBrush(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF));
+    public static readonly Brush InactiveBorder = new SolidColorBrush(Color.FromArgb(0xA6, 0xEA, 0xF7, 0xFF));
     public static readonly Brush SubtleBorder = new SolidColorBrush(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF));
 
     static Theme()
@@ -41,12 +41,35 @@ internal static class Theme
             StartPoint = new Point(0.5, 0),
             EndPoint = new Point(0.5, 1)
         };
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xE8, 0x3A, 0x3F, 0x52), 0));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xD1, 0x2A, 0x2E, 0x3F), 0.45));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xE0, 0x1C, 0x1F, 0x2C), 1));
+        // Klares Glas mit minimal hellblauem Hauch: oben etwas heller (Glanz), unten fast durchsichtig.
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x52, 0xD8, 0xEF, 0xFF), 0));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x26, 0xB4, 0xDC, 0xFA), 0.5));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x30, 0xA6, 0xD2, 0xF5), 1));
         brush.Freeze();
         return brush;
     }
+
+    /// <summary>Etwas dichteres Glas für Fenster mit viel Text (Einstellungen, Fortschritt).</summary>
+    public static Brush PanelFill()
+    {
+        var brush = new LinearGradientBrush
+        {
+            StartPoint = new Point(0.5, 0),
+            EndPoint = new Point(0.5, 1)
+        };
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xB8, 0x2E, 0x4A, 0x68), 0));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xA8, 0x22, 0x39, 0x55), 1));
+        brush.Freeze();
+        return brush;
+    }
+
+    public static DropShadowEffect TextShadow() => new()
+    {
+        Color = Color.FromRgb(0x0B, 0x1C, 0x2E),
+        BlurRadius = 5,
+        ShadowDepth = 0,
+        Opacity = 0.85
+    };
 
     public static Brush ActiveFill()
     {
@@ -55,20 +78,20 @@ internal static class Theme
             StartPoint = new Point(0.5, 0),
             EndPoint = new Point(0.5, 1)
         };
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xD8, 0x6B, 0x55, 0xA8), 0));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xBF, 0x4C, 0x3A, 0x7A), 0.5));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xCC, 0x3A, 0x2C, 0x64), 1));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x9C, 0xB4, 0xE2, 0xFF), 0));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x70, 0x7C, 0xC4, 0xF5), 0.5));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x80, 0x5C, 0xAE, 0xEE), 1));
         brush.Freeze();
         return brush;
     }
 
     public static DropShadowEffect IdleShadow() => new()
     {
-        Color = Colors.Black,
+        Color = Color.FromRgb(0x14, 0x34, 0x58),
         BlurRadius = 16,
         ShadowDepth = 3,
         Direction = 270,
-        Opacity = 0.42,
+        Opacity = 0.38,
         RenderingBias = RenderingBias.Quality
     };
 
