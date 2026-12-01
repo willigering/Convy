@@ -126,7 +126,7 @@ internal static class FileLocator
                     try { handle = (long)(int)window.HWND; }
                     catch { continue; }
                     if (!ancestors.Contains(handle)) continue; // anderes Explorer-Fenster
-                    var path = FolderPathFromWindow(window);
+                    string? path = FolderPathFromWindow((object)window);
                     if (path is not null && !result.Contains(path, StringComparer.OrdinalIgnoreCase)) result.Add(path);
                 }
                 catch { /* einzelnes Fenster überspringen */ }
@@ -176,8 +176,9 @@ internal static class FileLocator
         return null;
     }
 
-    static string? FolderPathFromWindow(dynamic window)
+    static string? FolderPathFromWindow(object windowObj)
     {
+        dynamic window = windowObj;
         try
         {
             var url = window.LocationURL as string;
