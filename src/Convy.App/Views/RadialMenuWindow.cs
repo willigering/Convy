@@ -27,7 +27,7 @@ internal sealed class RadialMenuWindow : Window
     RectD _center;
     RectD _work;
     bool _drawPlaceholder;
-    bool _built;
+    readonly Dictionary<string, ContentControl> _tiles = new();
     MenuLayout? _layout;
     string? _forcedCategory;
     string? _forcedFormat;
@@ -59,6 +59,8 @@ internal sealed class RadialMenuWindow : Window
         _hoverTick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
         _hoverTick.Tick += (_, _) =>
         {
+            if (!_forceLocked && NativeMethods.GetCursorPos(out var cursor))
+                TrackPhysical(cursor.X, cursor.Y);
             _hover.Tick(Now());
             if (!_forceLocked) RebuildIfChanged();
         };
@@ -73,11 +75,6 @@ internal sealed class RadialMenuWindow : Window
         };
         MouseMove += OnMouseMove;
         MouseLeftButtonDown += OnMouseDown;
-        MouseLeave += (_, _) =>
-        {
-            if (_forceLocked) return;
-            _hover.MoveTo(HoverTarget.Empty, Now());
-        };
         MouseLeftButtonUp += OnMouseUp;
         KeyDown += (_, e) =>
         {
@@ -106,8 +103,8 @@ internal sealed class RadialMenuWindow : Window
         Width = Math.Max(1, workAreaDip.Width);
         Height = Math.Max(1, workAreaDip.Height);
 
-        Rebuild(animateBranch: false, animateOpen: !_built);
-        _built = true;
+        _tiles.Clear();
+        Rebuild(animateBranch: false, animateOpen: true);
         if (!IsVisible) Show();
         _hoverTick.Start();
     }
@@ -136,7 +133,7 @@ internal sealed class RadialMenuWindow : Window
     {
         _hoverTick.Stop();
         _hover.Reset();
-        _built = false;
+        _tiles.Clear();
         Hide();
     }
 
@@ -153,6 +150,28 @@ internal sealed class RadialMenuWindow : Window
         return target.Kind != HoverTargetKind.None;
     }
 
+    // Track physical input independently of Explorer's mouse capture. WPF window events
+    // alone are unreliable after a long hold on a shell item, especially during drag detection.
+    public void TrackPhysical(int x, int y)
+    {
+        if (_forceLocked || _layout is null) return;
+        TrackLocal(PointFromScreen(new Point(x, y)));
+    }
+
+    void TrackLocal(Point p)
+    {
+        if (_forceLocked || _layout is null) return;
+        _hover.MoveTo(_layout.HitTest(_work.X + p.X, _work.Y + p.Y), Now());
+        RebuildIfChanged();
+    }
+
+    public void ClickPhysical(int x, int y)
+    {
+        var p = PointFromScreen(new Point(x, y));
+        TrackLocal(p);
+        TryChooseProfile(p);
+    }
+
     IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (msg == NativeMethods.WM_MOUSEACTIVATE)
@@ -165,11 +184,7 @@ internal sealed class RadialMenuWindow : Window
 
     void OnMouseMove(object sender, MouseEventArgs e)
     {
-        if (_forceLocked || _layout is null) return;
-        var p = e.GetPosition(this);
-        var target = _layout.HitTest(_work.X + p.X, _work.Y + p.Y);
-        _hover.MoveTo(target, Now());
-        RebuildIfChanged();
+        TrackLocal(e.GetPosition(this));
     }
 
     /// <summary>Zeichnet nur neu, wenn sich Zweig, Hover oder Mediendaten wirklich geändert haben.</summary>
@@ -264,13 +279,26 @@ internal sealed class RadialMenuWindow : Window
         });
 
         _canvas.Children.Clear();
+        var visibleTiles = new HashSet<string>();
+        var categoryIndex = 0;
+        var formatIndex = 0;
+        var profileIndex = 0;
+        var centerOrigin = new Point(_layout.CenterRect.X + _layout.CenterRect.Width / 2,
+            _layout.CenterRect.Y + _layout.CenterRect.Height / 2);
+        var categoryBounds = _layout.Categories.Where(t => t.IsActive).Select(t => (RectD?)t.Bounds).FirstOrDefault();
+        var formatOrigin = categoryBounds is { } cb
+            ? new Point(cb.X + cb.Width / 2, cb.Y + cb.Height / 2) : centerOrigin;
+        var formatBounds = _layout.Formats.Where(t => t.IsActive).Select(t => (RectD?)t.Bounds).FirstOrDefault();
+        var profileOrigin = formatBounds is { } fb
+            ? new Point(fb.X + fb.Width / 2, fb.Y + fb.Height / 2) : formatOrigin;
         if (_drawPlaceholder)
             _canvas.Children.Add(CreateFileBadge(_layout.CenterRect, _displayName, _family));
 
         foreach (var tile in _layout.Categories)
         {
             if (!Enum.TryParse<CategoryKind>(tile.Id, ignoreCase: true, out var kind)) continue;
-            _canvas.Children.Add(CreateCategoryTile(tile, kind));
+            AddTile($"category:{tile.Id}", CreateCategoryTile(tile, kind), tile.Bounds,
+                centerOrigin, categoryIndex++ * 35, animateOpen, visibleTiles);
         }
 
         if (_layout.Pointer is RectD pointer && _layout.PointerSide is { } side)
@@ -279,7 +307,8 @@ internal sealed class RadialMenuWindow : Window
         foreach (var tile in _layout.Formats)
         {
             var label = _formats.FirstOrDefault(f => f.Id == tile.Id)?.Label ?? tile.Id.ToUpperInvariant();
-            _canvas.Children.Add(CreateFormatTile(tile, label));
+            AddTile($"format:{openCat}:{tile.Id}", CreateFormatTile(tile, label), tile.Bounds,
+                formatOrigin, formatIndex++ * 24, animateBranch, visibleTiles);
         }
 
         if (_layout.Connector is RectD connector && _layout.ProfileDirection is { } pdir)
@@ -291,17 +320,74 @@ internal sealed class RadialMenuWindow : Window
             if (profile is null) continue;
             var est = openProf == profile.Id ? estimate : SizeEstimator.Estimate(
                 _formats.First(f => f.Id == openFmt), profile, _family, _info);
-            _canvas.Children.Add(CreateProfileTile(tile, profile, est));
+            AddTile($"profile:{openCat}:{openFmt}:{tile.Id}", CreateProfileTile(tile, profile, est), tile.Bounds,
+                profileOrigin, profileIndex++ * 28, animateBranch, visibleTiles);
         }
 
         if (_layout.EstimateLabel is RectD estRect && estimate is { } size)
             _canvas.Children.Add(CreateEstimate(estRect, size.ToSummaryString()));
 
-        if (animateOpen)
+        foreach (var key in _tiles.Keys.Where(key => !visibleTiles.Contains(key)).ToArray())
+            _tiles.Remove(key);
+    }
+
+    // Keep the animated host when hover or media metadata refreshes the tile contents.
+    // Rebuilding the menu must not interrupt an entrance animation already in flight.
+    void AddTile(string key, FrameworkElement content, RectD bounds, Point origin,
+        int delayMs, bool animate, HashSet<string> visibleTiles)
+    {
+        visibleTiles.Add(key);
+        var isNew = !_tiles.TryGetValue(key, out var host);
+        host ??= new ContentControl
         {
-            var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(140)) { EasingFunction = new QuadraticEase() };
-            _canvas.BeginAnimation(OpacityProperty, fade);
-        }
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Stretch,
+            RenderTransformOrigin = new Point(0.5, 0.5)
+        };
+        _tiles[key] = host;
+        host.Content = content;
+        host.Width = bounds.Width;
+        host.Height = bounds.Height;
+        _canvas.Children.Add(Place(host, bounds));
+        if (!isNew || !animate || !SystemParameters.ClientAreaAnimation) return;
+
+        var scale = new ScaleTransform();
+        var move = new TranslateTransform();
+        var transforms = new TransformGroup();
+        transforms.Children.Add(scale);
+        transforms.Children.Add(move);
+        host.RenderTransform = transforms;
+
+        var delay = TimeSpan.FromMilliseconds(delayMs);
+        var duration = TimeSpan.FromMilliseconds(380);
+        var spring = new BackEase { Amplitude = 0.22, EasingMode = EasingMode.EaseOut };
+        var glide = new CubicEase { EasingMode = EasingMode.EaseOut };
+        DoubleAnimation Motion(double from, double to, IEasingFunction easing) => new(from, to, duration)
+        {
+            BeginTime = delay,
+            EasingFunction = easing,
+            FillBehavior = FillBehavior.Stop
+        };
+        // Explicit base values keep delayed tiles hidden and restore final geometry afterwards.
+        host.Opacity = 1;
+        host.BeginAnimation(OpacityProperty, new DoubleAnimationUsingKeyFrames
+        {
+            FillBehavior = FillBehavior.Stop,
+            KeyFrames =
+            {
+                new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)),
+                new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(delay)),
+                new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(delay + TimeSpan.FromMilliseconds(200)), glide)
+            }
+        });
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, Motion(0.78, 1, spring));
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, Motion(0.78, 1, spring));
+        // A short outward drift conveys the origin without overlapping distant branches.
+        var dx = origin.X - (bounds.X + bounds.Width / 2);
+        var dy = origin.Y - (bounds.Y + bounds.Height / 2);
+        var distance = Math.Max(1, Math.Sqrt(dx * dx + dy * dy));
+        move.BeginAnimation(TranslateTransform.XProperty, Motion(dx / distance * 24, 0, glide));
+        move.BeginAnimation(TranslateTransform.YProperty, Motion(dy / distance * 24, 0, glide));
     }
 
     SizeEstimate? TryEstimate(CategoryKind? cat, string? formatId, string? profileId)

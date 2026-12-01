@@ -65,8 +65,16 @@ internal sealed class ConversionService
             };
             using var proc = Process.Start(psi);
             if (proc is null) return null;
-            var json = proc.StandardOutput.ReadToEnd();
-            proc.WaitForExit(15_000);
+            var stdout = proc.StandardOutput.ReadToEndAsync();
+            var stderr = proc.StandardError.ReadToEndAsync();
+            if (!proc.WaitForExit(15_000))
+            {
+                try { proc.Kill(entireProcessTree: true); } catch { }
+                Log.Error("ffprobe-Zeitlimit erreicht: " + path);
+                return new MediaInfo { FileSize = TryLength(path) };
+            }
+            var json = stdout.GetAwaiter().GetResult();
+            _ = stderr.GetAwaiter().GetResult();
             if (proc.ExitCode != 0 || string.IsNullOrWhiteSpace(json)) return new MediaInfo { FileSize = TryLength(path) };
             var info = FfprobeJsonParser.Parse(json, TryLength(path));
             return info;
@@ -90,7 +98,7 @@ internal sealed class ConversionService
         }
 
         var tools = LocateFfmpeg() ?? throw new InvalidOperationException("FFmpeg wurde nicht gefunden.");
-        var info = Probe(plan.SourcePath);
+        var info = await Task.Run(() => Probe(plan.SourcePath), cancellationToken).ConfigureAwait(false);
         var job = FfmpegArgumentBuilder.Build(plan.SourcePath, plan.OutputPath, plan.Profile, plan.Format, info);
         var parser = new FfmpegProgressParser(info?.Duration);
 

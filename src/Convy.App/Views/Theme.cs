@@ -8,22 +8,22 @@ namespace Convy.App.Views;
 
 internal static class Theme
 {
-    public static readonly FontFamily Inter = new(new Uri("pack://application:,,,/"), "./Fonts/#Inter");
+    public static readonly FontFamily Inter = new("Segoe UI Variable Text, Segoe UI");
 
-    public static readonly Color Lilac = Color.FromRgb(0x8F, 0xD3, 0xFF);
-    public static readonly Color LilacDeep = Color.FromRgb(0x4F, 0xA8, 0xF0);
-    public static readonly Color LilacBorder = Color.FromRgb(0xD6, 0xEF, 0xFF);
-    public static readonly Color EstimateText = Color.FromRgb(0xEA, 0xF6, 0xFF);
-    public static readonly Color TagText = Color.FromRgb(0xD6, 0xEF, 0xFF);
-    public static readonly Color SelectionFill = Color.FromArgb(0x55, 0x4C, 0xC2, 0xFF);
-    public static readonly Color SelectionBorder = Color.FromRgb(0x7D, 0xC8, 0xF5);
+    public static readonly Color Lilac = Color.FromRgb(0x86, 0xDD, 0xCC);
+    public static readonly Color LilacDeep = Color.FromRgb(0x2C, 0x82, 0x7A);
+    public static readonly Color LilacBorder = Color.FromRgb(0xC2, 0xED, 0xE2);
+    public static readonly Color EstimateText = Color.FromRgb(0xEF, 0xF6, 0xF4);
+    public static readonly Color TagText = Color.FromRgb(0xC2, 0xED, 0xE2);
+    public static readonly Color SelectionFill = Color.FromArgb(0x55, 0x44, 0xAD, 0x9C);
+    public static readonly Color SelectionBorder = Color.FromRgb(0x86, 0xDD, 0xCC);
 
     public static readonly Brush LilacBrush = new SolidColorBrush(Lilac);
     public static readonly Brush LilacBorderBrush = new SolidColorBrush(LilacBorder);
     public static readonly Brush EstimateBrush = new SolidColorBrush(EstimateText);
     public static readonly Brush TagBrush = new SolidColorBrush(TagText);
     public static readonly Brush WhiteBrush = Brushes.White;
-    public static readonly Brush MuteBrush = new SolidColorBrush(Color.FromRgb(0xC2, 0xD6, 0xE6));
+    public static readonly Brush MuteBrush = new SolidColorBrush(Color.FromRgb(0xA8, 0xBA, 0xB8));
 
     public static readonly Brush InactiveBorder = new SolidColorBrush(Color.FromArgb(0xA6, 0xEA, 0xF7, 0xFF));
     public static readonly Brush SubtleBorder = new SolidColorBrush(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF));
@@ -39,8 +39,8 @@ internal static class Theme
     {
         var b = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
         b.GradientStops.Add(new GradientStop(Color.FromArgb(active ? (byte)0xFF : (byte)0xE8, 0xFF, 0xFF, 0xFF), 0));
-        b.GradientStops.Add(new GradientStop(Color.FromArgb(0x55, 0xBE, 0xE3, 0xFF), 0.5));
-        b.GradientStops.Add(new GradientStop(Color.FromArgb(active ? (byte)0xB0 : (byte)0x90, 0xD6, 0xEF, 0xFF), 1));
+        b.GradientStops.Add(new GradientStop(Color.FromArgb(0x55, 0xBE, 0xE8, 0xDE), 0.5));
+        b.GradientStops.Add(new GradientStop(Color.FromArgb(active ? (byte)0xB0 : (byte)0x90, 0xC2, 0xED, 0xE2), 1));
         b.Freeze();
         return b;
     }
@@ -55,19 +55,30 @@ internal static class Theme
         var shape = new RectangleGeometry(new Rect(0, 0, w, h), radius, radius);
         group.Children.Add(new GeometryDrawing(baseFill, null, shape));
 
-        var shade = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
-        shade.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0x2A, 0x6A, 0xB0), 0));
-        shade.GradientStops.Add(new GradientStop(Color.FromArgb(deep ? (byte)0x58 : (byte)0x3A, 0x2A, 0x6A, 0xB0), 1));
-        shade.Freeze();
-        group.Children.Add(new GeometryDrawing(shade, null, new RectangleGeometry(new Rect(0, h * 0.45, w, h * 0.55), radius, radius)));
+        // Continuous reflections avoid a hard horizontal seam through the glass.
+        var shade = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
+        shade.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0x10, 0x25, 0x24), 0));
+        shade.GradientStops.Add(new GradientStop(Color.FromArgb(deep ? (byte)0x48 : (byte)0x30, 0x10, 0x25, 0x24), 1));
+        group.Children.Add(new GeometryDrawing(shade, null, shape));
 
-        var shine = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
-        shine.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(0xFF * Math.Clamp(gloss, 0, 1) * 0.62), 0xFF, 0xFF, 0xFF), 0));
-        shine.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(0xFF * Math.Clamp(gloss, 0, 1) * 0.04), 0xFF, 0xFF, 0xFF), 1));
-        shine.Freeze();
-        var inset = Math.Min(2.5, Math.Min(w, h) / 10);
-        group.Children.Add(new GeometryDrawing(shine, null,
-            new RectangleGeometry(new Rect(inset, inset, Math.Max(1, w - 2 * inset), Math.Max(1, h * 0.46)), Math.Max(1, radius - inset), Math.Max(1, radius - inset))));
+        var shine = new RadialGradientBrush
+        {
+            Center = new Point(0.18, 0),
+            GradientOrigin = new Point(0.12, 0),
+            RadiusX = 1.15,
+            RadiusY = 0.85
+        };
+        shine.GradientStops.Add(new GradientStop(Color.FromArgb(
+            (byte)(255 * Math.Clamp(gloss, 0, 1) * 0.42), 255, 255, 255), 0));
+        shine.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 1));
+        group.Children.Add(new GeometryDrawing(shine, null, shape));
+
+        var inset = 2.5;
+        var inner = new RectangleGeometry(
+            new Rect(inset, inset, Math.Max(1, w - inset * 2), Math.Max(1, h - inset * 2)),
+            Math.Max(1, radius - inset), Math.Max(1, radius - inset));
+        group.Children.Add(new GeometryDrawing(null,
+            new Pen(new SolidColorBrush(Color.FromArgb(0x28, 255, 255, 255)), 0.7), inner));
         group.Freeze();
 
         var brush = new DrawingBrush(group)
@@ -82,31 +93,21 @@ internal static class Theme
         return brush;
     }
 
-    /// <summary>Glänzende, leicht erhabene Schaltfläche (harte Kante in der Mitte wie bei Aqua-Glas).</summary>
+    /// <summary>Ruhiger Glasverlauf ohne harte Mittelkante.</summary>
     public static Brush GlossyButtonFill(bool accent)
     {
         var b = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
-        if (accent)
-        {
-            b.GradientStops.Add(new GradientStop(Color.FromArgb(0xE0, 0xC4, 0xE6, 0xFF), 0));
-            b.GradientStops.Add(new GradientStop(Color.FromArgb(0xC8, 0x8C, 0xCB, 0xF8), 0.49));
-            b.GradientStops.Add(new GradientStop(Color.FromArgb(0xC8, 0x5A, 0xA6, 0xE8), 0.5));
-            b.GradientStops.Add(new GradientStop(Color.FromArgb(0xD0, 0x86, 0xC6, 0xF8), 1));
-        }
-        else
-        {
-            b.GradientStops.Add(new GradientStop(Color.FromArgb(0x78, 0xE2, 0xF3, 0xFF), 0));
-            b.GradientStops.Add(new GradientStop(Color.FromArgb(0x40, 0xB4, 0xDC, 0xFA), 0.49));
-            b.GradientStops.Add(new GradientStop(Color.FromArgb(0x38, 0x7C, 0xB8, 0xEA), 0.5));
-            b.GradientStops.Add(new GradientStop(Color.FromArgb(0x50, 0xA6, 0xD2, 0xF5), 1));
-        }
+        b.GradientStops.Add(new GradientStop(
+            Color.FromArgb(accent ? (byte)0xB0 : (byte)0x68, 0xB9, 0xD6, 0xED), 0));
+        b.GradientStops.Add(new GradientStop(
+            Color.FromArgb(accent ? (byte)0xB8 : (byte)0x78, 0x42, 0x67, 0x89), 1));
         b.Freeze();
         return b;
     }
 
     public static DropShadowEffect WindowShadow() => new()
     {
-        Color = Color.FromRgb(0x08, 0x1C, 0x36),
+        Color = Color.FromRgb(0x08, 0x16, 0x17),
         BlurRadius = 26,
         ShadowDepth = 6,
         Direction = 270,
@@ -121,10 +122,10 @@ internal static class Theme
             StartPoint = new Point(0.5, 0),
             EndPoint = new Point(0.5, 1)
         };
-        // Klares Glas mit minimal hellblauem Hauch: oben etwas heller (Glanz), unten fast durchsichtig.
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x52, 0xD8, 0xEF, 0xFF), 0));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x26, 0xB4, 0xDC, 0xFA), 0.5));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x30, 0xA6, 0xD2, 0xF5), 1));
+        // Getöntes Graphitglas mit sanftem Petrolhauch: oben etwas heller (Glanz), unten fast durchsichtig.
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xC0, 0x42, 0x61, 0x60), 0));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xC0, 0x24, 0x30, 0x33), 0.5));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xD0, 0x1C, 0x25, 0x27), 1));
         brush.Freeze();
         return brush;
     }
@@ -158,16 +159,16 @@ internal static class Theme
             StartPoint = new Point(0.5, 0),
             EndPoint = new Point(0.5, 1)
         };
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x9C, 0xB4, 0xE2, 0xFF), 0));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x70, 0x7C, 0xC4, 0xF5), 0.5));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x80, 0x5C, 0xAE, 0xEE), 1));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xD0, 0x86, 0xDD, 0xCC), 0));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xD0, 0x32, 0x6F, 0x68), 0.5));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xE0, 0x16, 0x3F, 0x3D), 1));
         brush.Freeze();
         return brush;
     }
 
     public static DropShadowEffect IdleShadow() => new()
     {
-        Color = Color.FromRgb(0x14, 0x34, 0x58),
+        Color = Color.FromRgb(0x14, 0x2A, 0x29),
         BlurRadius = 16,
         ShadowDepth = 3,
         Direction = 270,
@@ -186,57 +187,16 @@ internal static class Theme
 
     public static void StyleFlatButton(Button button, bool accent)
     {
-        button.FontFamily = Inter;
-        button.FontSize = 14.5;
-        button.FontWeight = FontWeights.SemiBold;
-        button.Foreground = Brushes.White;
-        button.Background = GlossyButtonFill(accent);
-        button.BorderBrush = Rim(accent);
-        button.Effect = new DropShadowEffect { Color = Color.FromRgb(0x08, 0x1C, 0x36), BlurRadius = 8, ShadowDepth = 2, Direction = 270, Opacity = 0.4 };
-        button.BorderThickness = new Thickness(1);
-        button.Padding = new Thickness(18, 8, 18, 8);
-        button.Cursor = Cursors.Hand;
-        button.Template = FlatButtonTemplate();
+        button.Style = (Style)Application.Current.FindResource(accent ? "PrimaryButton" : "SecondaryButton");
     }
 
     public static void StyleCloseButton(Button button)
     {
-        button.Width = 30;
-        button.Height = 30;
-        button.FontSize = 18;
-        button.FontFamily = Inter;
-        button.Foreground = Brushes.White;
-        button.Background = Brushes.Transparent;
-        button.BorderThickness = new Thickness(0);
-        button.Cursor = Cursors.Hand;
+        button.Style = (Style)Application.Current.FindResource("IconButton");
+        button.Content = "\uE8BB";
         button.ToolTip = "Schließen";
-        button.Template = CloseButtonTemplate();
+        button.Width = 32;
+        button.Height = 32;
     }
 
-    static ControlTemplate FlatButtonTemplate()
-    {
-        var border = new FrameworkElementFactory(typeof(Border), "bd");
-        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
-        border.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding("Background") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent) });
-        border.SetBinding(Border.BorderBrushProperty, new System.Windows.Data.Binding("BorderBrush") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent) });
-        border.SetBinding(Border.BorderThicknessProperty, new System.Windows.Data.Binding("BorderThickness") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent) });
-        border.SetBinding(Border.PaddingProperty, new System.Windows.Data.Binding("Padding") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent) });
-        var content = new FrameworkElementFactory(typeof(ContentPresenter));
-        content.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
-        content.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
-        border.AppendChild(content);
-        return new ControlTemplate(typeof(Button)) { VisualTree = border };
-    }
-
-    static ControlTemplate CloseButtonTemplate()
-    {
-        var border = new FrameworkElementFactory(typeof(Border), "bd");
-        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
-        border.SetValue(Border.BackgroundProperty, Brushes.Transparent);
-        var content = new FrameworkElementFactory(typeof(ContentPresenter));
-        content.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
-        content.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
-        border.AppendChild(content);
-        return new ControlTemplate(typeof(Button)) { VisualTree = border };
-    }
 }
