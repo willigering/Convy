@@ -1,6 +1,11 @@
-## Convy 0.3.0
+## Convy 0.4.0
 
-**Neu**
-- **3D-Glas-Look überall:** Kacheln, Einstellungen und Meldungen sind jetzt gewölbtes, klares Glas mit hellblauem Hauch, Glanzlicht oben, heller Kante und weichem Schatten. Schaltflächen sind glänzend und erhaben.
-- **Kein Ladebalken, kein Fortschrittsfenster mehr.** Convy arbeitet unsichtbar im Hintergrund. Der Fortschritt steht im Tooltip des Tray-Symbols, am Ende kommt eine Benachrichtigung. Über das Tray-Menü lässt sich eine laufende Umwandlung abbrechen.
-- Die Benachrichtigung nennt die Dateigröße und bei Bildern, wie viel gespart wurde.
+- Eigene Farbwelt in Graphit, Petrol und Mint.
+- Neu gestaltete Einstellungen mit seitlicher Navigation, Karten und passenden Schaltern.
+- Einheitliches dunkles Tray-Menü und Dialoge.
+- Glaskacheln erscheinen versetzt mit sanftem Aufschwingen; Untermenüs sind ebenfalls animiert.
+- Verbesserte Klickweitergabe und Mausverfolgung im Dateimenü; doppelte Mausfreigabe entfernt.
+- Verbesserte Erkennung von Dateizeilen im Windows-Explorer.
+- Wirksames Zeitlimit für ffprobe; Medienprüfung vor der Umwandlung blockiert die Oberfläche nicht mehr.
+
+Geprüft mit 101 automatisierten Tests und einem Windows-Selbsttest einschließlich echter PNG-zu-JPG-Umwandlung, unverändertem Original, Einstellungsnavigation und Tray-Aktion.
