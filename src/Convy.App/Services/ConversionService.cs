@@ -32,6 +32,13 @@ internal sealed class ConversionService
 
     public FfmpegPaths? LocateFfmpeg()
     {
+        // Das von Convy selbst geladene FFmpeg hat Vorrang vor irgendeiner (evtl. alten) Version im PATH.
+        var own = Path.Combine(_dataDirectory, "ffmpeg", FfmpegLocator.Exe("ffmpeg"));
+        if (string.IsNullOrWhiteSpace(_configuredFfmpeg()) && File.Exists(own))
+        {
+            var ownTools = FfmpegLocator.Locate(own, null, null);
+            if (ownTools is not null) return ownTools;
+        }
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         return FfmpegLocator.Locate(_configuredFfmpeg(), _appDirectory, local)
             ?? FfmpegLocator.Locate(null, Path.Combine(_dataDirectory, "ffmpeg"), null);
@@ -113,6 +120,7 @@ internal sealed class ConversionService
             StandardErrorEncoding = Encoding.UTF8
         };
         foreach (var arg in job.Arguments) psi.ArgumentList.Add(arg);
+        Log.Info("FFmpeg: " + tools.Ffmpeg + (File.Exists(tools.Ffmpeg) ? " (" + new FileInfo(tools.Ffmpeg).Length / 1024 / 1024 + " MB)" : ""));
 
         using var proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
         var stderr = new StringBuilder();
@@ -170,7 +178,8 @@ internal sealed class ConversionService
         {
             TryDelete(plan.OutputPath);
             var err = TrimError(stderr.ToString());
-            Log.Error("ffmpeg endete mit Code " + proc.ExitCode + ". " + err);
+            Log.Error("ffmpeg endete mit Code " + proc.ExitCode + ". " + err + " | Argumente: " + string.Join(" ", job.Arguments.Select(a => "\"" + a + "\"")));
+            lock (stderr) Log.Error("ffmpeg-Ausgabe: " + stderr.ToString().Replace("\r", "").Replace("\n", " ¶ "));
             throw new InvalidOperationException(string.IsNullOrWhiteSpace(err)
                 ? "Die Umwandlung ist fehlgeschlagen."
                 : "Die Umwandlung ist fehlgeschlagen. " + err);

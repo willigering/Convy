@@ -1,3 +1,8 @@
+## Convy 0.4.4
+
+- Behebt: Video- und Audio-Umwandlung scheiterte mit "Option not found". Convy nutzt jetzt das selbst geladene FFmpeg statt einer evtl. veralteten Version aus dem PATH.
+- Bei Fehlern schreibt das Log jetzt FFmpeg-Pfad, Argumente und volle Ausgabe.
+
 ## Convy 0.4.3
 
 - Neu: Rechtsklick auf eine Video-, Audio- oder Bilddatei → "Mit Convy umwandeln". Unter Windows 11 unter "Weitere Optionen anzeigen" (oder Umschalt+Rechtsklick). Funktioniert ohne Halten der Maustaste.
