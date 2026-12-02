@@ -109,20 +109,20 @@ public static class ConversionCatalog
 
     static IReadOnlyList<OutputFormat> PdfDocumentFormats() =>
     [
-        new("pdf", "PDF verkleinern", ".pdf", CategoryKind.Document,
+        new("pdf", "PDF", ".pdf", CategoryKind.Document,
         [
-            P("balanced", "Ausgewogen", "Seiten als Bilder, 130 dpi", true, new EncoderSettings { PdfDpi = 130, ImageQuality = 75 }),
-            P("small", "Kleine Datei", "Seiten als Bilder, 90 dpi", true, new EncoderSettings { PdfDpi = 90, ImageQuality = 60 }),
+            P("balanced", "Verkleinern", "130 dpi", true, new EncoderSettings { PdfDpi = 130, ImageQuality = 75 }),
+            P("small", "Stark verkleinern", "90 dpi", true, new EncoderSettings { PdfDpi = 90, ImageQuality = 60 }),
         ]),
-        new("docx", "Word (.docx)", ".docx", CategoryKind.Document,
+        new("docx", "Word", ".docx", CategoryKind.Document,
         [
-            P("high", "Text bearbeitbar", "ohne Layout, nur Text", false, new EncoderSettings()),
+            P("high", "Nur Text", "bearbeitbar", false, new EncoderSettings()),
         ]),
-        new("html", "HTML (bearbeitbar)", ".html", CategoryKind.Document,
+        new("html", "HTML", ".html", CategoryKind.Document,
         [
-            P("high", "Text bearbeitbar", "ohne Layout, nur Text", false, new EncoderSettings()),
+            P("high", "Nur Text", "bearbeitbar", false, new EncoderSettings()),
         ]),
-        new("txt", "Text (.txt)", ".txt", CategoryKind.Document,
+        new("txt", "TXT", ".txt", CategoryKind.Document,
         [
             P("high", "Reiner Text", null, false, new EncoderSettings()),
         ]),
