@@ -79,6 +79,7 @@ internal sealed class ConversionService
     public MediaInfo? Probe(string path)
     {
         var family = FileClassifier.Classify(path);
+        if (family == MediaFamily.Pdf) return new MediaInfo { FileSize = TryLength(path) };
         if (family == MediaFamily.Image)
         {
             try { return ImageConversion.Probe(path); }
@@ -126,7 +127,23 @@ internal sealed class ConversionService
     }
 
     public bool NeedsFfmpeg(ConversionPlan plan)
-        => plan.SourceFamily != MediaFamily.Image || plan.Category != CategoryKind.Image;
+        => plan.SourceFamily != MediaFamily.Pdf && (plan.SourceFamily != MediaFamily.Image || plan.Category != CategoryKind.Image);
+
+    public bool NeedsPoppler(ConversionPlan plan) => plan.SourceFamily == MediaFamily.Pdf;
+
+    /// <summary>Sucht pdftoppm/pdftotext: zuerst im Convy-Datenordner, dann neben der EXE, zuletzt im PATH.</summary>
+    public string? LocatePopplerDirectory()
+    {
+        foreach (var dir in new[] { Path.Combine(_dataDirectory, "poppler"), Path.Combine(_appDirectory, "poppler"), _popplerOverride })
+        {
+            if (!string.IsNullOrWhiteSpace(dir) && File.Exists(Path.Combine(dir, "pdftoppm.exe")) && File.Exists(Path.Combine(dir, "pdftotext.exe")))
+                return dir;
+        }
+        return null;
+    }
+
+    string? _popplerOverride;
+    public void UsePopplerFrom(string directory) => _popplerOverride = directory;
 
     public async Task<string> ConvertAsync(ConversionPlan plan, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
     {
@@ -135,6 +152,9 @@ internal sealed class ConversionService
         {
             return await ConvertImageAsync(plan, progress, cancellationToken).ConfigureAwait(false);
         }
+
+        if (plan.SourceFamily == MediaFamily.Pdf)
+            return await ConvertPdfAsync(plan, progress, cancellationToken).ConfigureAwait(false);
 
         var tools = LocateFfmpeg() ?? throw new InvalidOperationException("FFmpeg wurde nicht gefunden.");
         var info = await Task.Run(() => Probe(plan.SourcePath), cancellationToken).ConfigureAwait(false);
@@ -257,6 +277,118 @@ internal sealed class ConversionService
             Status = doneText
         });
         return doneText;
+    }
+
+    async Task<string> ConvertPdfAsync(ConversionPlan plan, IProgress<ConversionProgress> progress, CancellationToken ct)
+    {
+        var dir = LocatePopplerDirectory() ?? throw new InvalidOperationException("Das PDF-Werkzeug (Poppler) fehlt.");
+        var toppm = Path.Combine(dir, "pdftoppm.exe");
+        var totext = Path.Combine(dir, "pdftotext.exe");
+        var s = plan.Profile.Settings;
+        var work = Path.Combine(Path.GetTempPath(), "convy-pdf-" + Guid.NewGuid().ToString("N")[..10]);
+        Directory.CreateDirectory(work);
+        progress.Report(new ConversionProgress { Status = "PDF wird umgewandelt …", Fraction = 0.1 });
+        try
+        {
+            var id = plan.Format.Id;
+            if (plan.Category == CategoryKind.Image)
+            {
+                var jpeg = id == "jpg";
+                var args = new List<string> { "-r", (s.PdfDpi ?? 150).ToString() };
+                if (jpeg) args.AddRange(["-jpeg", "-jpegopt", "quality=" + (s.ImageQuality ?? 85)]); else args.Add("-png");
+                args.AddRange([plan.SourcePath, Path.Combine(work, "Seite")]);
+                await RunToolAsync(toppm, args, ct).ConfigureAwait(false);
+                var files = Directory.GetFiles(work).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+                if (files.Count == 0) throw new InvalidOperationException("Aus dem PDF konnten keine Seiten erzeugt werden.");
+                if (files.Count == 1)
+                {
+                    File.Move(files[0], plan.OutputPath, overwrite: true);
+                    return Finish(plan, progress, "Fertig – 1 Seite, " + SizeFormatter.FormatBytes(new FileInfo(plan.OutputPath).Length));
+                }
+                var folder = UniqueFolder(Path.ChangeExtension(plan.OutputPath, null));
+                Directory.CreateDirectory(folder);
+                long total = 0;
+                for (var i = 0; i < files.Count; i++)
+                {
+                    var dest = Path.Combine(folder, $"Seite {i + 1}{plan.Format.Extension}");
+                    File.Move(files[i], dest);
+                    total += new FileInfo(dest).Length;
+                }
+                return Finish(plan, progress, $"Fertig – {files.Count} Seiten im Ordner \"{Path.GetFileName(folder)}\" ({SizeFormatter.FormatBytes(total)})");
+            }
+
+            if (id == "pdf")
+            {
+                await RunToolAsync(toppm, ["-r", (s.PdfDpi ?? 130).ToString(), "-jpeg", "-jpegopt", "quality=" + (s.ImageQuality ?? 75), plan.SourcePath, Path.Combine(work, "Seite")], ct).ConfigureAwait(false);
+                var pages = Directory.GetFiles(work, "*.jpg").OrderBy(f => f, StringComparer.OrdinalIgnoreCase).Select(File.ReadAllBytes).ToList();
+                if (pages.Count == 0) throw new InvalidOperationException("Aus dem PDF konnten keine Seiten erzeugt werden.");
+                await Task.Run(() => DocumentWriters.WriteImagePdf(plan.OutputPath, pages, s.PdfDpi ?? 130), ct).ConfigureAwait(false);
+                var before = TryLength(plan.SourcePath);
+                var after = new FileInfo(plan.OutputPath).Length;
+                if (after >= before)
+                {
+                    TryDelete(plan.OutputPath);
+                    throw new InvalidOperationException($"Das PDF ({SizeFormatter.FormatBytes(before)}) ist bereits kleiner, als es als Bilderfolge würde ({SizeFormatter.FormatBytes(after)}). Probiere „Kleine Datei“.");
+                }
+                return Finish(plan, progress, $"Fertig – {SizeFormatter.FormatBytes(after)} (Original {SizeFormatter.FormatBytes(before)}, {(1 - after / (double)before) * 100:0} % gespart; Text nicht mehr markierbar)");
+            }
+
+            var txt = Path.Combine(work, "text.txt");
+            await RunToolAsync(totext, ["-enc", "UTF-8", "-nopgbrk", plan.SourcePath, txt], ct).ConfigureAwait(false);
+            var raw = File.Exists(txt) ? await File.ReadAllTextAsync(txt, Encoding.UTF8, ct).ConfigureAwait(false) : "";
+            if (string.IsNullOrWhiteSpace(raw))
+                throw new InvalidOperationException("Im PDF steckt kein auswählbarer Text, vermutlich ist es ein Scan. Texterkennung (OCR) ist noch nicht eingebaut – nutze stattdessen „Bild“.");
+            var paragraphs = DocumentWriters.Paragraphs(raw);
+            var title = Path.GetFileNameWithoutExtension(plan.SourcePath);
+            switch (id)
+            {
+                case "txt": await File.WriteAllTextAsync(plan.OutputPath, raw, new UTF8Encoding(true), ct).ConfigureAwait(false); break;
+                case "html": await File.WriteAllTextAsync(plan.OutputPath, DocumentWriters.ToHtml(title, paragraphs), new UTF8Encoding(false), ct).ConfigureAwait(false); break;
+                case "docx": DocumentWriters.WriteDocx(plan.OutputPath, paragraphs); break;
+                default: throw new InvalidOperationException("Unbekanntes Zielformat: " + id);
+            }
+            return Finish(plan, progress, $"Fertig – {paragraphs.Count} Absätze, {SizeFormatter.FormatBytes(new FileInfo(plan.OutputPath).Length)} (nur Text, ohne Layout)");
+        }
+        catch (OperationCanceledException) { TryDelete(plan.OutputPath); throw; }
+        finally { try { Directory.Delete(work, true); } catch { } }
+    }
+
+    static string Finish(ConversionPlan plan, IProgress<ConversionProgress> progress, string status)
+    {
+        Log.Info($"PDF umgewandelt: {plan.Format.Id}/{plan.Profile.Id} – {status}");
+        progress.Report(new ConversionProgress { Fraction = 1, Finished = true, Status = status });
+        return status;
+    }
+
+    static string UniqueFolder(string path)
+    {
+        if (!Directory.Exists(path)) return path;
+        for (var i = 2; ; i++)
+        {
+            var candidate = $"{path} ({i})";
+            if (!Directory.Exists(candidate)) return candidate;
+        }
+    }
+
+    static async Task RunToolAsync(string exe, IEnumerable<string> args, CancellationToken ct)
+    {
+        var psi = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true, StandardErrorEncoding = Encoding.UTF8 };
+        foreach (var a in args) psi.ArgumentList.Add(a);
+        using var proc = Process.Start(psi) ?? throw new InvalidOperationException("Werkzeug konnte nicht gestartet werden.");
+        try { proc.PriorityClass = ProcessPriorityClass.BelowNormal; } catch { }
+        var err = proc.StandardError.ReadToEndAsync();
+        var outp = proc.StandardOutput.ReadToEndAsync();
+        await using var reg = ct.Register(() => { try { proc.Kill(true); } catch { } });
+        await proc.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
+        if (proc.ExitCode != 0)
+        {
+            var text = (await err.ConfigureAwait(false)).Trim();
+            Log.Error($"{Path.GetFileName(exe)} endete mit Code {proc.ExitCode}: {text}");
+            throw new InvalidOperationException(text.Contains("password", StringComparison.OrdinalIgnoreCase)
+                ? "Das PDF ist passwortgeschützt."
+                : "Das PDF konnte nicht gelesen werden. " + text);
+        }
     }
 
     async Task<string> ConvertImageAsync(ConversionPlan plan, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)

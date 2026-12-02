@@ -13,6 +13,8 @@ public static class ConversionCatalog
             (MediaFamily.Video, CategoryKind.Image) => FrameFormats(),
             (MediaFamily.Audio, CategoryKind.Audio) => AudioFormats(),
             (MediaFamily.Image, CategoryKind.Image) => ImageFormats(),
+            (MediaFamily.Pdf, CategoryKind.Image) => PdfImageFormats(),
+            (MediaFamily.Pdf, CategoryKind.Document) => PdfDocumentFormats(),
             _ => []
         };
     }
@@ -88,6 +90,41 @@ public static class ConversionCatalog
             P("high", "Beste Qualität", "höchstens 110 % des Videos", false, new EncoderSettings { Fps = 20, MaxHeight = 720, GifMaxSourceRatio = 1.1 }),
             P("balanced", "Ausgewogen", "ca. 60 % des Videos", true, new EncoderSettings { Fps = 15, MaxHeight = 480, GifMaxSourceRatio = 0.6 }),
             P("small", "Kleine Datei", "ca. 30 % des Videos", true, new EncoderSettings { Fps = 10, MaxHeight = 360, GifMaxSourceRatio = 0.3 }),
+        ]),
+    ];
+
+    static IReadOnlyList<OutputFormat> PdfImageFormats() =>
+    [
+        new("png", "PNG", ".png", CategoryKind.Image,
+        [
+            P("high", "Hohe Qualität", "200 dpi", false, new EncoderSettings { PdfDpi = 200 }),
+            P("small", "Kleine Datei", "110 dpi", true, new EncoderSettings { PdfDpi = 110 }),
+        ]),
+        new("jpg", "JPG", ".jpg", CategoryKind.Image,
+        [
+            P("high", "Hohe Qualität", "200 dpi", false, new EncoderSettings { PdfDpi = 200, ImageQuality = 90 }),
+            P("small", "Kleine Datei", "110 dpi / 70 %", true, new EncoderSettings { PdfDpi = 110, ImageQuality = 70 }),
+        ]),
+    ];
+
+    static IReadOnlyList<OutputFormat> PdfDocumentFormats() =>
+    [
+        new("pdf", "PDF verkleinern", ".pdf", CategoryKind.Document,
+        [
+            P("balanced", "Ausgewogen", "Seiten als Bilder, 130 dpi", true, new EncoderSettings { PdfDpi = 130, ImageQuality = 75 }),
+            P("small", "Kleine Datei", "Seiten als Bilder, 90 dpi", true, new EncoderSettings { PdfDpi = 90, ImageQuality = 60 }),
+        ]),
+        new("docx", "Word (.docx)", ".docx", CategoryKind.Document,
+        [
+            P("high", "Text bearbeitbar", "ohne Layout, nur Text", false, new EncoderSettings()),
+        ]),
+        new("html", "HTML (bearbeitbar)", ".html", CategoryKind.Document,
+        [
+            P("high", "Text bearbeitbar", "ohne Layout, nur Text", false, new EncoderSettings()),
+        ]),
+        new("txt", "Text (.txt)", ".txt", CategoryKind.Document,
+        [
+            P("high", "Reiner Text", null, false, new EncoderSettings()),
         ]),
     ];
 

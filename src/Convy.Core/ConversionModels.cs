@@ -28,6 +28,9 @@ public sealed class EncoderSettings
     /// <summary>Probiert Qualität, Farbpalette und Auflösung durch, bis die Datei wirklich kleiner als das Original ist.</summary>
     public bool SmartShrink { get; init; }
 
+    /// <summary>PDF: Auflösung, mit der Seiten gerendert werden.</summary>
+    public int? PdfDpi { get; init; }
+
     public bool ExportFrame { get; init; }
     public double? FrameAtSeconds { get; init; }
 }

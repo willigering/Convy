@@ -9,7 +9,7 @@ namespace Convy.App.Preview;
 /// <summary>Echter End-to-End-Test: erzeugt Testmedien und wandelt jedes Format in jedem Profil wirklich um.</summary>
 internal static class ConversionSelfTest
 {
-    public static int Run(string ffmpegDir, string reportPath)
+    public static int Run(string ffmpegDir, string reportPath, string? popplerDir = null)
     {
         var report = new StringBuilder();
         var failures = 0;
@@ -80,6 +80,44 @@ internal static class ConversionSelfTest
                     }
                 }
             }
+            if (!string.IsNullOrWhiteSpace(popplerDir) && File.Exists(Path.Combine(popplerDir, "pdftoppm.exe")))
+            {
+                service.UsePopplerFrom(popplerDir);
+                var pdf = Path.Combine(src, "Dokument Test.pdf");
+                File.WriteAllBytes(pdf, MakeTextPdf());
+                foreach (var category in FileClassifier.CategoriesFor(MediaFamily.Pdf))
+                {
+                    foreach (var format in ConversionCatalog.FormatsFor(MediaFamily.Pdf, category))
+                    {
+                        foreach (var profile in format.Profiles)
+                        {
+                            total++;
+                            var dest = Path.Combine(outDir, $"pdf_{category}-{format.Id}-{profile.Id}{format.Extension}");
+                            var label = $"Pdf->{category}/{format.Id}/{profile.Id}";
+                            try
+                            {
+                                var plan = new ConversionPlan(pdf, MediaFamily.Pdf, category, format, profile, dest);
+                                var status = service.ConvertAsync(plan, new Progress<ConversionProgress>(), CancellationToken.None).GetAwaiter().GetResult();
+                                var ok = File.Exists(dest) && new FileInfo(dest).Length > 0;
+                                if (!ok && category == CategoryKind.Image) ok = File.Exists(Path.Combine(outDir, Path.GetFileNameWithoutExtension(dest) + format.Extension));
+                                // pdf->pdf kann bei winziger Quelle "bereits kleiner" melden – das ist ein gewollter, klarer Hinweis
+                                if (!ok) throw new InvalidOperationException("Ausgabedatei fehlt oder ist leer.");
+                                report.AppendLine($"OK     {label}: {status}");
+                            }
+                            catch (InvalidOperationException ex) when (format.Id == "pdf" && ex.Message.Contains("bereits kleiner"))
+                            {
+                                report.AppendLine($"OK     {label}: {ex.Message}");
+                            }
+                            catch (Exception ex)
+                            {
+                                failures++;
+                                report.AppendLine($"FEHLER {label}: {ex.Message}");
+                            }
+                        }
+                    }
+                }
+            }
+            else report.AppendLine("PDF-Test übersprungen (kein Poppler-Ordner angegeben).");
             try { Directory.Delete(work, true); } catch { }
         }
         catch (Exception ex)
@@ -90,6 +128,32 @@ internal static class ConversionSelfTest
         report.AppendLine($"Ergebnis: {total - failures}/{total} Umwandlungen erfolgreich, {failures} Fehler.");
         File.WriteAllText(reportPath, report.ToString());
         return failures == 0 && total > 0 ? 0 : 3;
+    }
+
+    /// <summary>Minimales, gültiges PDF mit einer Seite und zwei Textzeilen (Helvetica).</summary>
+    static byte[] MakeTextPdf()
+    {
+        var content = "BT /F1 18 Tf 72 720 Td (Hallo Convy, dies ist ein Test.) Tj 0 -28 Td (Zweite Zeile im selben Absatz.) Tj ET";
+        var objs = new[]
+        {
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+            $"<< /Length {content.Length} >>\nstream\n{content}\nendstream",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        };
+        var sb = new StringBuilder("%PDF-1.4\n");
+        var offsets = new List<int>();
+        for (var i = 0; i < objs.Length; i++)
+        {
+            offsets.Add(sb.Length);
+            sb.Append($"{i + 1} 0 obj\n{objs[i]}\nendobj\n");
+        }
+        var xref = sb.Length;
+        sb.Append($"xref\n0 {objs.Length + 1}\n0000000000 65535 f \n");
+        foreach (var o in offsets) sb.Append($"{o:D10} 00000 n \n");
+        sb.Append($"trailer\n<< /Size {objs.Length + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
+        return Encoding.ASCII.GetBytes(sb.ToString());
     }
 
     static int Exec(string exe, params string[] args)

@@ -1,8 +1,8 @@
 ﻿namespace Convy.Core;
 
-public enum MediaFamily { Unknown, Audio, Video, Image }
+public enum MediaFamily { Unknown, Audio, Video, Image, Pdf }
 
-public enum CategoryKind { Video, Audio, Image }
+public enum CategoryKind { Video, Audio, Image, Document }
 
 /// <summary>Erkennt die Mediengattung anhand der Dateiendung und liefert sinnvolle Kategorien.</summary>
 public static class FileClassifier
@@ -15,6 +15,7 @@ public static class FileClassifier
         Add(map, MediaFamily.Video, ".mp4", ".mkv", ".mov", ".webm", ".avi", ".wmv", ".m4v", ".mpg", ".mpeg", ".ts", ".m2ts", ".3gp", ".flv", ".mts", ".vob");
         Add(map, MediaFamily.Audio, ".mp3", ".wav", ".flac", ".ogg", ".m4a", ".aac", ".wma", ".opus", ".aiff", ".aif", ".oga", ".mka", ".oga", ".ac3", ".ape");
         Add(map, MediaFamily.Image, ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff", ".ico", ".jfif", ".jpe");
+        Add(map, MediaFamily.Pdf, ".pdf");
         return map;
     }
 
@@ -42,6 +43,7 @@ public static class FileClassifier
         MediaFamily.Video => [CategoryKind.Video, CategoryKind.Audio, CategoryKind.Image],
         MediaFamily.Audio => [CategoryKind.Audio],
         MediaFamily.Image => [CategoryKind.Image],
+        MediaFamily.Pdf => [CategoryKind.Image, CategoryKind.Document],
         _ => []
     };
 

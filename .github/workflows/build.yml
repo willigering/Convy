@@ -46,7 +46,15 @@ jobs:
           Expand-Archive $zip (Join-Path $env:RUNNER_TEMP 'ff')
           $bin = (Get-ChildItem (Join-Path $env:RUNNER_TEMP 'ff') -Recurse -Filter ffmpeg.exe | Select-Object -First 1).DirectoryName
           $exe = Resolve-Path artifacts/publish/Convy.exe
-          $p = Start-Process $exe -ArgumentList '--konvertiertest', "`"$bin`"" -PassThru -Wait
+          $release = Invoke-RestMethod 'https://api.github.com/repos/oschwartz10612/poppler-windows/releases/latest' -Headers @{ 'User-Agent' = 'convy-ci' }
+          $asset = $release.assets | Where-Object { $_.name -like 'Release-*.zip' } | Select-Object -First 1
+          $pz = Join-Path $env:RUNNER_TEMP 'poppler.zip'
+          Invoke-WebRequest $asset.browser_download_url -OutFile $pz
+          $pdir = Join-Path $env:RUNNER_TEMP 'poppler-bin'
+          New-Item -ItemType Directory $pdir | Out-Null
+          Expand-Archive $pz (Join-Path $env:RUNNER_TEMP 'poppler-all')
+          Get-ChildItem (Join-Path $env:RUNNER_TEMP 'poppler-all') -Recurse -Include *.exe,*.dll | Where-Object { $_.DirectoryName -match '[\\/]bin$' } | Copy-Item -Destination $pdir
+          $p = Start-Process $exe -ArgumentList '--konvertiertest', "`"$bin`"", "`"$pdir`"" -PassThru -Wait
           Write-Host "Exit-Code: $($p.ExitCode)"
           Get-Content (Join-Path (Split-Path $exe) 'convy-konvertiertest.txt')
           if ($p.ExitCode -ne 0) { throw 'Umwandlungstest fehlgeschlagen' }

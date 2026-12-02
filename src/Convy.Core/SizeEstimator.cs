@@ -12,6 +12,7 @@ public static class SizeEstimator
     public static SizeEstimate? Estimate(OutputFormat format, ConversionProfile profile, MediaFamily family, MediaInfo? info)
     {
         var s = profile.Settings;
+        if (family == MediaFamily.Pdf) return null; // Seitenzahl/Inhalt unbekannt – keine erfundene Zahl
         if (s.ExportFrame) return EstimateFrame(format.Id, s, info);
         if (format.Category == CategoryKind.Audio) return EstimateAudio(format.Id, s, info);
         if (format.Category == CategoryKind.Video) return EstimateVideo(format.Id, s, info);

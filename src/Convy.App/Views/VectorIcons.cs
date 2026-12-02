@@ -14,6 +14,7 @@ internal static class VectorIcons
             CategoryKind.Video => Video(size),
             CategoryKind.Audio => Audio(size),
             CategoryKind.Image => Image(size),
+            CategoryKind.Document => Document(size),
             _ => More(size)
         };
 
@@ -72,6 +73,15 @@ internal static class VectorIcons
             Data = Geometry.Parse("M4.6,18.8 L9.4,12.2 L12.4,15.6 L16.2,10.6 L19.4,18.8 Z")
         };
         c.Children.Add(mountains);
+        return Wrap(c, size);
+    }
+
+    public static FrameworkElement Document(double size)
+    {
+        var c = Box();
+        c.Children.Add(RoundRect(5.2, 3.4, 13.6, 17.2, 2.0, stroke: 1.7));
+        for (var i = 0; i < 4; i++)
+            c.Children.Add(RoundRect(8.2, 8.2 + i * 2.7, i == 3 ? 5.0 : 7.6, 1.4, 0.5, fill: true));
         return Wrap(c, size);
     }
 

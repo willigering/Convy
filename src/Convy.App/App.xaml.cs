@@ -108,7 +108,7 @@ public partial class App : Application
         if (HasFlag(args, "--konvertiertest"))
         {
             var dir = ArgValue(args, "--konvertiertest") ?? "";
-            Environment.ExitCode = ConversionSelfTest.Run(dir, Path.Combine(AppPaths.AppDirectory, "convy-konvertiertest.txt"));
+            Environment.ExitCode = ConversionSelfTest.Run(dir, Path.Combine(AppPaths.AppDirectory, "convy-konvertiertest.txt"), args.Length > Array.IndexOf(args, "--konvertiertest") + 2 ? args[Array.IndexOf(args, "--konvertiertest") + 2] : null);
             Shutdown();
             return;
         }
@@ -343,6 +343,16 @@ public partial class App : Application
                 if (!await DownloadFfmpegAsync() || _conversion.LocateFfmpeg() is null) return;
             }
 
+            if (_conversion.NeedsPoppler(plan) && _conversion.LocatePopplerDirectory() is null)
+            {
+                var download = MessageCard.Ask(
+                    "PDF-Werkzeug fehlt",
+                    "Für PDF-Umwandlungen braucht Convy das kleine Werkzeug Poppler. Soll es jetzt heruntergeladen werden (ca. 30 MB, einmalig)?",
+                    "Herunterladen", "Später");
+                if (!download) return;
+                if (!await DownloadToolAsync("Poppler", PopplerDownloader.DownloadAsync) || _conversion.LocatePopplerDirectory() is null) return;
+            }
+
             if (plan.Profile.Settings.ExportFrame)
             {
                 var info = await Task.Run(() => _conversion.Probe(plan.SourcePath));
@@ -440,17 +450,19 @@ public partial class App : Application
         catch (Exception ex) { Log.Error("Explorer konnte nicht geöffnet werden.", ex); }
     }
 
-    async Task<bool> DownloadFfmpegAsync()
+    Task<bool> DownloadFfmpegAsync() => DownloadToolAsync("FFmpeg", FfmpegDownloader.DownloadAsync);
+
+    async Task<bool> DownloadToolAsync(string name, Func<IProgress<double>, CancellationToken, Task> download)
     {
         var cts = new CancellationTokenSource();
         _jobs.Add(cts);
-        UpdateBusy("Convy – FFmpeg wird geladen");
+        UpdateBusy($"Convy – {name} wird geladen");
         try
         {
-            var reporter = new Progress<double>(f => UpdateBusy($"Convy {f * 100:0} % – FFmpeg wird geladen"));
-            await FfmpegDownloader.DownloadAsync(reporter, cts.Token).ConfigureAwait(true);
+            var reporter = new Progress<double>(f => UpdateBusy($"Convy {f * 100:0} % – {name} wird geladen"));
+            await download(reporter, cts.Token).ConfigureAwait(true);
             _settingsWindow?.SetFfmpegStatus(FfmpegStatusText());
-            _tray?.Notify("Convy", "FFmpeg ist bereit. Video und Audio lassen sich jetzt umwandeln.");
+            _tray?.Notify("Convy", name + " ist bereit.");
             return true;
         }
         catch (OperationCanceledException)
@@ -459,8 +471,8 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            Log.Error("FFmpeg-Download fehlgeschlagen.", ex);
-            MessageCard.Show("Download fehlgeschlagen", "FFmpeg konnte nicht geladen werden: " + ex.Message);
+            Log.Error(name + "-Download fehlgeschlagen.", ex);
+            MessageCard.Show("Download fehlgeschlagen", name + " konnte nicht geladen werden: " + ex.Message);
             return false;
         }
         finally

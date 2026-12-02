@@ -582,6 +582,7 @@ internal sealed class RadialMenuWindow : Window
             MediaFamily.Video => VectorIcons.Video(26),
             MediaFamily.Audio => VectorIcons.Audio(26),
             MediaFamily.Image => VectorIcons.Image(26),
+            MediaFamily.Pdf => VectorIcons.Document(26),
             _ => VectorIcons.More(26)
         };
         glyph.HorizontalAlignment = HorizontalAlignment.Center;
@@ -634,6 +635,11 @@ internal sealed class RadialMenuWindow : Window
         {
             brush.GradientStops.Add(new GradientStop(Color.FromRgb(0x7C, 0x6B, 0xE0), 0));
             brush.GradientStops.Add(new GradientStop(Color.FromRgb(0x4A, 0x3A, 0xA8), 1));
+        }
+        else if (family == MediaFamily.Pdf)
+        {
+            brush.GradientStops.Add(new GradientStop(Color.FromRgb(0xD8, 0x6A, 0x5A), 0));
+            brush.GradientStops.Add(new GradientStop(Color.FromRgb(0xA3, 0x3A, 0x30), 1));
         }
         else
         {

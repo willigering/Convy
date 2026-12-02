@@ -140,6 +140,7 @@ public static class MenuLayoutEngine
         CategoryKind.Video => Slot.Top,
         CategoryKind.Audio => Slot.Right,
         CategoryKind.Image => Slot.Bottom,
+        CategoryKind.Document => Slot.Left,
         _ => Slot.Left
     };
 
