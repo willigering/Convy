@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Text;
 using Convy.App.Services;
@@ -38,6 +38,16 @@ internal static class ConversionSelfTest
             var service = new ConversionService(work, work, () => ffmpegDir);
             var tools = service.LocateFfmpeg();
             report.AppendLine("Verwendetes FFmpeg: " + tools?.Ffmpeg);
+
+            total++;
+            try
+            {
+                var preview = service.ExtractPreviewAsync(video, 1.5, CancellationToken.None).GetAwaiter().GetResult();
+                if (preview is null || new FileInfo(preview).Length == 0) throw new InvalidOperationException("kein Vorschaubild");
+                report.AppendLine($"OK     Vorschaubild für Bildauswahl: {new FileInfo(preview).Length} B");
+                File.Delete(preview);
+            }
+            catch (Exception ex) { failures++; report.AppendLine("FEHLER Vorschaubild: " + ex.Message); }
 
             foreach (var (path, family) in new[] { (video, MediaFamily.Video), (audio, MediaFamily.Audio), (image, MediaFamily.Image) })
             {
