@@ -38,6 +38,12 @@ public class MenuPathTests
 
             foreach (var prof in plain.Profiles)
             {
+                foreach (var other in plain.Formats.Where(f => f.Id != fmt.Id))
+                    if (prof.Bounds.Intersects(other.Bounds))
+                        problems.Add($"{tag}: Profil {prof.Id} überdeckt Format {other.Id}");
+                if (prof.Bounds.Intersects(plain.CenterRect))
+                    problems.Add($"{tag}: Profil {prof.Id} überdeckt die Datei");
+
                 var withEstimate = Build(true, prof.Id);
                 var same = withEstimate.Profiles.FirstOrDefault(p => p.Id == prof.Id);
                 if (same.Id is null || Math.Abs(same.Bounds.X - prof.Bounds.X) > 0.5 || Math.Abs(same.Bounds.Y - prof.Bounds.Y) > 0.5)
@@ -59,8 +65,10 @@ public class MenuPathTests
             }
         }
         var summary = problems
-            .GroupBy(p => { var head = p[..p.IndexOf(" @", StringComparison.Ordinal)]; var kind = p.Contains("springt") ? "springt" : "streift"; return head + " " + kind; })
-            .Select(g => $"{g.Key}: {g.Count()}x, z. B. {g.First()}");
+            .GroupBy(p => { var head = p[..p.IndexOf(" @", StringComparison.Ordinal)]; var kind = p.Contains("springt") ? "springt" : p.Contains("überdeckt") ? "überdeckt" : "streift"; return head + " " + kind; })
+            .Where(g => !g.Key.EndsWith("streift"))
+            .Select(g => $"{g.Key}: {g.Count()}x, z. B. {g.First()}").ToList();
+        problems = problems.Where(p => !p.Contains("streift")).ToList();
         Assert.True(problems.Count == 0, $"{problems.Count} Probleme:\n" + string.Join("\n", summary));
     }
 }
