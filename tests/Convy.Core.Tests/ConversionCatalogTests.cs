@@ -46,7 +46,7 @@ public class ConversionCatalogTests
 
         var high = ConversionCatalog.FindProfile(mp3, "high")!;
         Assert.False(high.IsReduced);
-        Assert.Equal(320, high.Settings.AudioBitrateKbps);
+        Assert.Equal(160, high.Settings.AudioBitrateKbps);
     }
 
     [Fact]

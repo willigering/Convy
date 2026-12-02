@@ -317,8 +317,33 @@ public static class MenuLayoutEngine
                     return p;
             }
         }
+        // Nichts passt sauber: den Kandidaten mit der geringsten Überdeckung nehmen (nach dem Zurückschieben in den Bildschirm).
+        var keepOff = new List<RectD>(obstacles) { center.Inflate(8) };
+        ProfilePlacement? best = null;
+        var bestScore = double.MaxValue;
+        foreach (var dir in DirectionOrder(preferred))
+        {
+            foreach (var alignRight in new[] { false, true })
+            {
+                if (!TryPlaceProfiles(format, work, ids, activeId, showEstimate, dir, alignRight, out var cand)) continue;
+                cand = ShiftProfiles(cand, work);
+                var score = 0.0;
+                foreach (var tile in cand.Tiles)
+                    foreach (var o in keepOff)
+                        score += OverlapArea(tile.Bounds, o);
+                if (score < bestScore) { bestScore = score; best = cand; }
+            }
+        }
+        if (best is not null) return best;
         TryPlaceProfiles(format, work, ids, activeId, showEstimate, preferred, formatDir == ExpandDirection.Left, out var fallback);
         return ShiftProfiles(fallback, work);
+    }
+
+    static double OverlapArea(RectD a, RectD b)
+    {
+        var w = Math.Min(a.Right, b.Right) - Math.Max(a.Left, b.Left);
+        var h = Math.Min(a.Bottom, b.Bottom) - Math.Max(a.Top, b.Top);
+        return w > 0 && h > 0 ? w * h : 0;
     }
 
     static bool TryPlaceProfiles(RectD format, RectD work, IReadOnlyList<string> ids, string? activeId, bool showEstimate, ExpandDirection dir, bool alignRight, out ProfilePlacement placement)
