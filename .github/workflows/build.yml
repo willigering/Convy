@@ -38,6 +38,19 @@ jobs:
           Get-Content (Join-Path (Split-Path $exe) 'convy-selbsttest.txt')
           if ($p.ExitCode -ne 0) { throw 'Selbsttest fehlgeschlagen' }
 
+      - name: Echte Umwandlungen (alle Formate und Profile, FFmpeg wie in der App)
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'ffmpeg.zip'
+          Invoke-WebRequest 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip' -OutFile $zip
+          Expand-Archive $zip (Join-Path $env:RUNNER_TEMP 'ff')
+          $bin = (Get-ChildItem (Join-Path $env:RUNNER_TEMP 'ff') -Recurse -Filter ffmpeg.exe | Select-Object -First 1).DirectoryName
+          $exe = Resolve-Path artifacts/publish/Convy.exe
+          $p = Start-Process $exe -ArgumentList '--konvertiertest', "`"$bin`"" -PassThru -Wait
+          Write-Host "Exit-Code: $($p.ExitCode)"
+          Get-Content (Join-Path (Split-Path $exe) 'convy-konvertiertest.txt')
+          if ($p.ExitCode -ne 0) { throw 'Umwandlungstest fehlgeschlagen' }
+
       - name: Bildschirmfotos der Oberfläche
         shell: pwsh
         continue-on-error: true

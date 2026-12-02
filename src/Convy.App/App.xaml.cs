@@ -105,6 +105,14 @@ public partial class App : Application
             return;
         }
 
+        if (HasFlag(args, "--konvertiertest"))
+        {
+            var dir = ArgValue(args, "--konvertiertest") ?? "";
+            Environment.ExitCode = ConversionSelfTest.Run(dir, Path.Combine(AppPaths.AppDirectory, "convy-konvertiertest.txt"));
+            Shutdown();
+            return;
+        }
+
         var openPath = ArgValue(args, "--open");
         if (!EnsureSingleInstance())
         {
