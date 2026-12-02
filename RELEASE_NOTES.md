@@ -1,3 +1,10 @@
+## Convy 0.5.1
+
+- GIF hat jetzt eine Größenobergrenze relativ zum Video: Beste Qualität höchstens 110 %, Ausgewogen ca. 60 %, Klein ca. 30 %. Auflösung und Bildrate werden dafür automatisch gesenkt.
+- Audio: nur noch Formate, die Dateien verkleinern (MP3 in kleineren Bitraten, M4A/AAC, Opus, OGG). WAV entfällt.
+- Video: neu MP4 (H.265, deutlich kleiner), zusätzliche Stufe "Sehr klein" (480p).
+- Die Qualitätskacheln überdecken keine Formate mehr und springen nicht mehr an den Bildschirmrand.
+
 ## Convy 0.5.0
 
 - Bild aus Video: Vorschau mit Durchblättern (Mausrad, Schieberegler, Pfeiltasten) und Auswahl des gewünschten Einzelbilds.
