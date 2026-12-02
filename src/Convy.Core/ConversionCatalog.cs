@@ -1,4 +1,4 @@
-namespace Convy.Core;
+﻿namespace Convy.Core;
 
 /// <summary>Liefert nur sinnvolle Zielformate und Qualitätsprofile je Dateityp und Kategorie.</summary>
 public static class ConversionCatalog
@@ -35,11 +35,6 @@ public static class ConversionCatalog
         [
             P("high", "Hohe Qualität", "48 kHz / 24 bit", false, new EncoderSettings { SampleRate = 48000, AudioBits = 24, AudioChannels = 2 }),
             P("small", "Kleine Datei", "44,1 kHz / 16 bit", true, new EncoderSettings { SampleRate = 44100, AudioBits = 16, AudioChannels = 2 }),
-        ]),
-        new("flac", "FLAC", ".flac", CategoryKind.Audio,
-        [
-            P("high", "Hohe Qualität", null, false, new EncoderSettings { FlacCompression = 4, SampleRate = 48000, AudioBits = 24 }),
-            P("small", "Kleine Datei", "hohe Kompression", true, new EncoderSettings { FlacCompression = 8 }),
         ]),
     ];
 

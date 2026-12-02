@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -87,6 +87,13 @@ internal sealed class RadialMenuWindow : Window
         _filePath = filePath;
         _displayName = displayName ?? System.IO.Path.GetFileName(filePath);
         _center = centerDip;
+        // Nur ein Ausschnitt um die Datei statt des ganzen Bildschirms: ein durchsichtiges Vollbildfenster ruckelt.
+        const double RegionW = 1200, RegionH = 1000;
+        var rw = Math.Min(RegionW, workAreaDip.Width);
+        var rh = Math.Min(RegionH, workAreaDip.Height);
+        var rx = Math.Clamp(centerDip.CenterX - rw / 2, workAreaDip.Left, workAreaDip.Right - rw);
+        var ry = Math.Clamp(centerDip.CenterY - rh / 2, workAreaDip.Top, workAreaDip.Bottom - rh);
+        workAreaDip = new RectD(rx, ry, rw, rh);
         _work = workAreaDip;
         _info = info;
         _drawPlaceholder = drawPlaceholder;
@@ -342,7 +349,8 @@ internal sealed class RadialMenuWindow : Window
         {
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Stretch,
-            RenderTransformOrigin = new Point(0.5, 0.5)
+            RenderTransformOrigin = new Point(0.5, 0.5),
+            CacheMode = new BitmapCache()
         };
         _tiles[key] = host;
         host.Content = content;
@@ -419,7 +427,6 @@ internal sealed class RadialMenuWindow : Window
             FontWeight = FontWeights.SemiBold,
             FontSize = 16.5,
             Foreground = Brushes.White,
-            Effect = Theme.TextShadow(),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             IsHitTestVisible = false
@@ -438,7 +445,6 @@ internal sealed class RadialMenuWindow : Window
             FontWeight = FontWeights.SemiBold,
             FontSize = 13.5,
             Foreground = Brushes.White,
-            Effect = Theme.TextShadow(),
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis
         };
@@ -475,7 +481,6 @@ internal sealed class RadialMenuWindow : Window
             FontSize = 13.5,
             FontWeight = FontWeights.Medium,
             Foreground = Theme.EstimateBrush,
-            Effect = Theme.TextShadow(),
             HorizontalAlignment = HorizontalAlignment.Center,
             TextAlignment = TextAlignment.Center,
             Width = rect.Width,

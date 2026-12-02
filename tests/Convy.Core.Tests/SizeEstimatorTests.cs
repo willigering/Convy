@@ -61,21 +61,6 @@ public class SizeEstimatorTests
     }
 
     [Fact]
-    public void Flac_liefert_eine_spanne_unterhalb_von_wav()
-    {
-        var format = ConversionCatalog.FindFormat(MediaFamily.Audio, CategoryKind.Audio, "flac")!;
-        var high = ConversionCatalog.FindProfile(format, "high")!;
-        var info = Audio(60, rate: 48000, bits: 24);
-        var est = Must(SizeEstimator.Estimate(format, high, MediaFamily.Audio, info));
-        Assert.True(est.IsRange);
-        var wav = 44 + 48000L * 3 * 2 * 60;
-        Assert.True(est.MaxBytes < wav);
-        Assert.True(est.MinBytes > wav * 0.2);
-        Assert.Contains('–', est.ToDisplayString());
-        Assert.StartsWith("Geschätzt: ", est.ToSummaryString());
-    }
-
-    [Fact]
     public void Ohne_dauer_keine_audio_schaetzung()
     {
         var format = ConversionCatalog.FindFormat(MediaFamily.Audio, CategoryKind.Audio, "mp3")!;

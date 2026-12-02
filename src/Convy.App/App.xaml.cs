@@ -343,6 +343,20 @@ public partial class App : Application
                 if (!await DownloadFfmpegAsync() || _conversion.LocateFfmpeg() is null) return;
             }
 
+            if (plan.Profile.Settings.ExportFrame)
+            {
+                var info = await Task.Run(() => _conversion.Probe(plan.SourcePath));
+                var seconds = info?.Duration?.TotalSeconds ?? 0;
+                if (seconds > 0.2)
+                {
+                    var picker = new FramePickerWindow(_conversion, plan.SourcePath, seconds,
+                        Math.Min(plan.Profile.Settings.FrameAtSeconds ?? 1, seconds / 2), "Dieses Bild speichern");
+                    picker.ShowDialog();
+                    if (picker.SelectedSeconds is not double chosen) return;
+                    plan = plan with { FrameAtSeconds = chosen };
+                }
+            }
+
             var dest = OutputNaming.BuildPath(plan.SourcePath, plan.Format, plan.Profile, _settings);
             if (_settings.OutputMode == OutputMode.AskEachTime)
             {
@@ -397,7 +411,7 @@ public partial class App : Application
             var status = await _conversion.ConvertAsync(plan, reporter, cts.Token).ConfigureAwait(true);
             Log.Info("Umwandlung fertig: " + plan.OutputPath + " – " + status);
             if (_settings.NotifyWhenDone)
-                _tray?.Notify(name, status + ". Klicken zum Anzeigen.", () => RevealInExplorer(plan.OutputPath));
+                try { System.Media.SystemSounds.Asterisk.Play(); } catch { }
         }
         catch (OperationCanceledException)
         {

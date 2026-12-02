@@ -5,14 +5,14 @@ public sealed record FfmpegJob(IReadOnlyList<string> Arguments, string OutputPat
 /// <summary>Baut echte ffmpeg-Aufrufe. Führt nichts aus und erfindet keine Parameter.</summary>
 public static class FfmpegArgumentBuilder
 {
-    public static FfmpegJob Build(string inputPath, string outputPath, ConversionProfile profile, OutputFormat format, MediaInfo? info)
+    public static FfmpegJob Build(string inputPath, string outputPath, ConversionProfile profile, OutputFormat format, MediaInfo? info, double? frameAt = null)
     {
         var s = profile.Settings;
         var args = new List<string> { "-hide_banner", "-nostats", "-progress", "pipe:1", "-y" };
 
         if (s.ExportFrame)
         {
-            var at = FrameTimestamp(s.FrameAtSeconds, info);
+            var at = FrameTimestamp(frameAt ?? s.FrameAtSeconds, info);
             if (at > 0) args.AddRange(["-ss", FormatSeconds(at)]);
             args.AddRange(["-i", inputPath, "-frames:v", "1", "-an"]);
             var vf = ScaleFilter(s.MaxImageEdge, info, allowOdd: format.Id == "jpg" || format.Id == "jpeg" || format.Id == "bmp");

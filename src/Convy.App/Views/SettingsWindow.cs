@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Convy.App.Infrastructure;
@@ -171,7 +171,7 @@ internal sealed class SettingsWindow : GlassWindowBase
 
         // ---- Weitere
         stack = Card(general, "Benachrichtigungen");
-        stack.Children.Add(Check("Benachrichtigung nach Abschluss", settings.NotifyWhenDone, v => _settings.NotifyWhenDone = v));
+        stack.Children.Add(Check("Kurzer Ton nach Abschluss", settings.NotifyWhenDone, v => _settings.NotifyWhenDone = v));
 
         // ---- Updates
         stack = Card(updates, "Aktualisierungen");

@@ -1,3 +1,11 @@
+## Convy 0.5.0
+
+- Bild aus Video: Vorschau mit Durchblättern (Mausrad, Schieberegler, Pfeiltasten) und Auswahl des gewünschten Einzelbilds.
+- GIF: Die Qualitätsauswahl springt nicht mehr weg (Layout hing von der Größenschätzung ab).
+- Flüssiger: Das Menü nutzt nur noch einen Ausschnitt statt des ganzen Bildschirms, weniger Effekte.
+- Nach der Umwandlung ertönt nur noch ein kurzer Ton statt einer Benachrichtigung.
+- FLAC entfernt.
+
 ## Convy 0.4.4
 
 - Behebt: Video- und Audio-Umwandlung scheiterte mit "Option not found". Convy nutzt jetzt das selbst geladene FFmpeg statt einer evtl. veralteten Version aus dem PATH.

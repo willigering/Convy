@@ -44,6 +44,38 @@ internal sealed class ConversionService
             ?? FfmpegLocator.Locate(null, Path.Combine(_dataDirectory, "ffmpeg"), null);
     }
 
+    /// <summary>Holt ein verkleinertes Vorschaubild an der gewünschten Stelle (für die Bildauswahl).</summary>
+    public async Task<string?> ExtractPreviewAsync(string path, double seconds, CancellationToken ct)
+    {
+        var tools = LocateFfmpeg();
+        if (tools is null) return null;
+        var tmp = Path.Combine(Path.GetTempPath(), "convy-vorschau-" + Guid.NewGuid().ToString("N") + ".jpg");
+        var psi = new ProcessStartInfo
+        {
+            FileName = tools.Ffmpeg,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardError = true,
+            RedirectStandardOutput = true
+        };
+        foreach (var a in new[] { "-hide_banner", "-loglevel", "error", "-y", "-ss", seconds.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture),
+                     "-i", path, "-frames:v", "1", "-an", "-vf", "scale='min(960,iw)':-2", "-q:v", "4", tmp })
+            psi.ArgumentList.Add(a);
+        try
+        {
+            using var proc = Process.Start(psi);
+            if (proc is null) return null;
+            proc.PriorityClass = ProcessPriorityClass.BelowNormal;
+            var o = proc.StandardOutput.ReadToEndAsync();
+            var e = proc.StandardError.ReadToEndAsync();
+            using (ct.Register(() => { try { proc.Kill(); } catch { } }))
+                await proc.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
+            if (ct.IsCancellationRequested) { TryDelete(tmp); return null; }
+            return proc.ExitCode == 0 && File.Exists(tmp) ? tmp : null;
+        }
+        catch (Exception ex) { Log.Error("Vorschaubild fehlgeschlagen.", ex); return null; }
+    }
+
     public MediaInfo? Probe(string path)
     {
         var family = FileClassifier.Classify(path);
@@ -106,7 +138,7 @@ internal sealed class ConversionService
 
         var tools = LocateFfmpeg() ?? throw new InvalidOperationException("FFmpeg wurde nicht gefunden.");
         var info = await Task.Run(() => Probe(plan.SourcePath), cancellationToken).ConfigureAwait(false);
-        var job = FfmpegArgumentBuilder.Build(plan.SourcePath, plan.OutputPath, plan.Profile, plan.Format, info);
+        var job = FfmpegArgumentBuilder.Build(plan.SourcePath, plan.OutputPath, plan.Profile, plan.Format, info, plan.FrameAtSeconds);
         var parser = new FfmpegProgressParser(info?.Duration);
 
         var psi = new ProcessStartInfo

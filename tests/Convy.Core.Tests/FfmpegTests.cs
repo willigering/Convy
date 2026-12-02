@@ -47,14 +47,6 @@ public class FfmpegTests
     }
 
     [Fact]
-    public void Flac_setzt_kompression()
-    {
-        var args = Args("flac", "small", MediaFamily.Audio, CategoryKind.Audio, "a.wav", "a.flac");
-        HasPair(args, "-c:a", "flac");
-        HasPair(args, "-compression_level", "8");
-    }
-
-    [Fact]
     public void Mp4_kleine_datei_skaliert_auf_720_und_setzt_crf()
     {
         var args = Args("mp4", "small", MediaFamily.Video, CategoryKind.Video, "in.mov", "out.mp4");

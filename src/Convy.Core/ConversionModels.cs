@@ -1,4 +1,4 @@
-namespace Convy.Core;
+﻿namespace Convy.Core;
 
 /// <summary>Kodierparameter für ein Qualitätsprofil. Nicht gesetzte Felder bleiben unberührt.</summary>
 public sealed class EncoderSettings
@@ -49,7 +49,8 @@ public sealed record ConversionPlan(
     CategoryKind Category,
     OutputFormat Format,
     ConversionProfile Profile,
-    string OutputPath);
+    string OutputPath,
+    double? FrameAtSeconds = null);
 
 /// <summary>Hilfen für Dateinamen und überschreibungsfreie Zielpfade.</summary>
 public static class OutputPaths

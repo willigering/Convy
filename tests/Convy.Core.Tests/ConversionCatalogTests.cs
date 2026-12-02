@@ -3,10 +3,10 @@
 public class ConversionCatalogTests
 {
     [Fact]
-    public void Audio_aus_video_hat_mp3_wav_flac()
+    public void Audio_aus_video_hat_mp3_wav()
     {
         var ids = ConversionCatalog.FormatsFor(MediaFamily.Video, CategoryKind.Audio).Select(f => f.Id).ToArray();
-        Assert.Equal(["mp3", "wav", "flac"], ids);
+        Assert.Equal(["mp3", "wav"], ids);
     }
 
     [Fact]
