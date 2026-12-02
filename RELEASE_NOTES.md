@@ -1,3 +1,7 @@
+## Convy 0.6.1
+
+- PDF-Menü: kurze, lesbare Beschriftungen (PDF, Word, HTML, TXT) statt abgeschnittener Texte.
+
 ## Convy 0.6.0
 
 - PDF-Unterstützung: PDF halten oder per Rechtsklick "Mit Convy umwandeln" und dann Bild (PNG/JPG, mehrere Seiten landen in einem Ordner), Text, HTML (bearbeitbar), Word (.docx) oder "PDF verkleinern".
