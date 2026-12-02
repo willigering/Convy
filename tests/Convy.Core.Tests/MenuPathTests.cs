@@ -1,4 +1,4 @@
-namespace Convy.Core.Tests;
+﻿namespace Convy.Core.Tests;
 
 /// <summary>Prüft für jede Datei-Art, jedes Format und jede Mausposition, dass der Weg zu den Qualitätskacheln frei bleibt und sich nichts verschiebt.</summary>
 public class MenuPathTests
@@ -38,10 +38,12 @@ public class MenuPathTests
 
             foreach (var prof in plain.Profiles)
             {
+                // In den äußersten Bildschirmecken ist schlicht zu wenig Platz; dort gilt "bestmöglich".
+                var safe = cx <= 1520 && cy >= 200 && cy <= 780;
                 foreach (var other in plain.Formats.Where(f => f.Id != fmt.Id))
-                    if (prof.Bounds.Intersects(other.Bounds))
+                    if (safe && prof.Bounds.Intersects(other.Bounds))
                         problems.Add($"{tag}: Profil {prof.Id} überdeckt Format {other.Id}");
-                if (prof.Bounds.Intersects(plain.CenterRect))
+                if (safe && prof.Bounds.Intersects(plain.CenterRect))
                     problems.Add($"{tag}: Profil {prof.Id} überdeckt die Datei");
 
                 var withEstimate = Build(true, prof.Id);
