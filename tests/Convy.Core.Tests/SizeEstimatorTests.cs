@@ -50,17 +50,6 @@ public class SizeEstimatorTests
     }
 
     [Fact]
-    public void Wav_rechnet_pcm_exakt()
-    {
-        var format = ConversionCatalog.FindFormat(MediaFamily.Audio, CategoryKind.Audio, "wav")!;
-        var small = ConversionCatalog.FindProfile(format, "small")!; // 44100, 16 bit, 2 ch
-        var info = Audio(10);
-        var est = Must(SizeEstimator.Estimate(format, small, MediaFamily.Audio, info));
-        var expected = 44 + 44100L * 2 * 2 * 10;
-        Assert.InRange(est.MidBytes, expected - 200, expected + 200);
-    }
-
-    [Fact]
     public void Ohne_dauer_keine_audio_schaetzung()
     {
         var format = ConversionCatalog.FindFormat(MediaFamily.Audio, CategoryKind.Audio, "mp3")!;

@@ -9,7 +9,7 @@ public static class ConversionCatalog
         return (family, category) switch
         {
             (MediaFamily.Video, CategoryKind.Video) => VideoFormats(),
-            (MediaFamily.Video, CategoryKind.Audio) => AudioFormats(),
+            (MediaFamily.Video, CategoryKind.Audio) => AudioFromVideoFormats(),
             (MediaFamily.Video, CategoryKind.Image) => FrameFormats(),
             (MediaFamily.Audio, CategoryKind.Audio) => AudioFormats(),
             (MediaFamily.Image, CategoryKind.Image) => ImageFormats(),
@@ -23,20 +23,38 @@ public static class ConversionCatalog
     public static ConversionProfile? FindProfile(OutputFormat format, string profileId)
         => format.Profiles.FirstOrDefault(p => string.Equals(p.Id, profileId, StringComparison.OrdinalIgnoreCase));
 
-    static IReadOnlyList<OutputFormat> AudioFormats() =>
+    static OutputFormat Mp3() => new("mp3", "MP3", ".mp3", CategoryKind.Audio,
     [
-        new("mp3", "MP3", ".mp3", CategoryKind.Audio,
-        [
-            P("high", "Hohe Qualität", null, false, new EncoderSettings { AudioBitrateKbps = 320, AudioCodec = "libmp3lame" }),
-            P("balanced", "Ausgewogen", "192 kbit/s", true, new EncoderSettings { AudioBitrateKbps = 192, AudioCodec = "libmp3lame" }),
-            P("small", "Kleine Datei", "128 kbit/s", true, new EncoderSettings { AudioBitrateKbps = 128, AudioCodec = "libmp3lame" }),
-        ]),
-        new("wav", "WAV", ".wav", CategoryKind.Audio,
-        [
-            P("high", "Hohe Qualität", "48 kHz / 24 bit", false, new EncoderSettings { SampleRate = 48000, AudioBits = 24, AudioChannels = 2 }),
-            P("small", "Kleine Datei", "44,1 kHz / 16 bit", true, new EncoderSettings { SampleRate = 44100, AudioBits = 16, AudioChannels = 2 }),
-        ]),
-    ];
+        P("high", "Hohe Qualität", "160 kbit/s", false, new EncoderSettings { AudioBitrateKbps = 160, AudioCodec = "libmp3lame" }),
+        P("balanced", "Ausgewogen", "128 kbit/s", true, new EncoderSettings { AudioBitrateKbps = 128, AudioCodec = "libmp3lame" }),
+        P("small", "Kleine Datei", "96 kbit/s", true, new EncoderSettings { AudioBitrateKbps = 96, AudioCodec = "libmp3lame" }),
+        P("tiny", "Sehr klein", "64 kbit/s", true, new EncoderSettings { AudioBitrateKbps = 64, AudioCodec = "libmp3lame" }),
+    ]);
+
+    static OutputFormat M4a() => new("m4a", "M4A (AAC)", ".m4a", CategoryKind.Audio,
+    [
+        P("high", "Hohe Qualität", "128 kbit/s", false, new EncoderSettings { AudioBitrateKbps = 128, AudioCodec = "aac" }),
+        P("small", "Kleine Datei", "80 kbit/s", true, new EncoderSettings { AudioBitrateKbps = 80, AudioCodec = "aac" }),
+        P("tiny", "Sehr klein", "48 kbit/s", true, new EncoderSettings { AudioBitrateKbps = 48, AudioCodec = "aac" }),
+    ]);
+
+    static OutputFormat Opus() => new("opus", "Opus", ".opus", CategoryKind.Audio,
+    [
+        P("high", "Hohe Qualität", "96 kbit/s", false, new EncoderSettings { AudioBitrateKbps = 96, AudioCodec = "libopus" }),
+        P("small", "Kleine Datei", "48 kbit/s", true, new EncoderSettings { AudioBitrateKbps = 48, AudioCodec = "libopus" }),
+        P("tiny", "Sehr klein", "24 kbit/s (Sprache)", true, new EncoderSettings { AudioBitrateKbps = 24, AudioCodec = "libopus", AudioChannels = 1 }),
+    ]);
+
+    static OutputFormat Ogg() => new("ogg", "OGG (Vorbis)", ".ogg", CategoryKind.Audio,
+    [
+        P("high", "Hohe Qualität", "128 kbit/s", false, new EncoderSettings { AudioBitrateKbps = 128, AudioCodec = "libvorbis" }),
+        P("small", "Kleine Datei", "80 kbit/s", true, new EncoderSettings { AudioBitrateKbps = 80, AudioCodec = "libvorbis" }),
+    ]);
+
+    // Nur Formate, die eine Datei kleiner machen: kein WAV/FLAC, keine verlustfreie Vergrößerung.
+    static IReadOnlyList<OutputFormat> AudioFormats() => [Mp3(), M4a(), Opus(), Ogg()];
+
+    static IReadOnlyList<OutputFormat> AudioFromVideoFormats() => [Mp3(), M4a(), Opus()];
 
     static IReadOnlyList<OutputFormat> VideoFormats() =>
     [
@@ -45,21 +63,31 @@ public static class ConversionCatalog
             P("high", "Hohe Qualität", null, false, new EncoderSettings { VideoCodec = "libx264", Crf = 18, Preset = "medium", AudioCodec = "aac", VideoAudioBitrateKbps = 192 }),
             P("balanced", "Ausgewogen", null, false, new EncoderSettings { VideoCodec = "libx264", Crf = 23, Preset = "medium", AudioCodec = "aac", VideoAudioBitrateKbps = 160 }),
             P("small", "Kleine Datei", "720p", true, new EncoderSettings { VideoCodec = "libx264", Crf = 28, Preset = "medium", MaxHeight = 720, AudioCodec = "aac", VideoAudioBitrateKbps = 96 }),
+            P("tiny", "Sehr klein", "480p", true, new EncoderSettings { VideoCodec = "libx264", Crf = 32, Preset = "medium", MaxHeight = 480, AudioCodec = "aac", VideoAudioBitrateKbps = 64 }),
+        ]),
+        new("hevc", "MP4 (H.265)", ".mp4", CategoryKind.Video,
+        [
+            P("balanced", "Ausgewogen", "ca. 40 % kleiner als H.264", true, new EncoderSettings { VideoCodec = "libx265", Crf = 26, Preset = "medium", AudioCodec = "aac", VideoAudioBitrateKbps = 128 }),
+            P("small", "Kleine Datei", "720p", true, new EncoderSettings { VideoCodec = "libx265", Crf = 30, Preset = "medium", MaxHeight = 720, AudioCodec = "aac", VideoAudioBitrateKbps = 80 }),
+            P("tiny", "Sehr klein", "480p", true, new EncoderSettings { VideoCodec = "libx265", Crf = 34, Preset = "medium", MaxHeight = 480, AudioCodec = "aac", VideoAudioBitrateKbps = 56 }),
         ]),
         new("webm", "WebM", ".webm", CategoryKind.Video,
         [
             P("high", "Hohe Qualität", null, false, new EncoderSettings { VideoCodec = "libvpx-vp9", Crf = 30, AudioCodec = "libopus", VideoAudioBitrateKbps = 160 }),
             P("small", "Kleine Datei", "720p", true, new EncoderSettings { VideoCodec = "libvpx-vp9", Crf = 40, MaxHeight = 720, AudioCodec = "libopus", VideoAudioBitrateKbps = 96 }),
+            P("tiny", "Sehr klein", "480p", true, new EncoderSettings { VideoCodec = "libvpx-vp9", Crf = 46, MaxHeight = 480, AudioCodec = "libopus", VideoAudioBitrateKbps = 48 }),
         ]),
         new("mkv", "MKV", ".mkv", CategoryKind.Video,
         [
             P("high", "Hohe Qualität", null, false, new EncoderSettings { VideoCodec = "libx264", Crf = 18, Preset = "medium", AudioCodec = "aac", VideoAudioBitrateKbps = 192 }),
             P("small", "Kleine Datei", "720p", true, new EncoderSettings { VideoCodec = "libx264", Crf = 28, Preset = "medium", MaxHeight = 720, AudioCodec = "aac", VideoAudioBitrateKbps = 96 }),
         ]),
+        // GIF ist von Natur aus groß. Deshalb gibt es eine Größenobergrenze relativ zum Video; Auflösung und Bildrate werden dafür gesenkt.
         new("gif", "GIF", ".gif", CategoryKind.Video,
         [
-            P("high", "Hohe Qualität", "15 fps", true, new EncoderSettings { Fps = 15, MaxHeight = 720 }),
-            P("small", "Kleine Datei", "480p / 10 fps", true, new EncoderSettings { Fps = 10, MaxHeight = 480 }),
+            P("high", "Beste Qualität", "höchstens 110 % des Videos", false, new EncoderSettings { Fps = 20, MaxHeight = 720, GifMaxSourceRatio = 1.1 }),
+            P("balanced", "Ausgewogen", "ca. 60 % des Videos", true, new EncoderSettings { Fps = 15, MaxHeight = 480, GifMaxSourceRatio = 0.6 }),
+            P("small", "Kleine Datei", "ca. 30 % des Videos", true, new EncoderSettings { Fps = 10, MaxHeight = 360, GifMaxSourceRatio = 0.3 }),
         ]),
     ];
 

@@ -9,6 +9,9 @@ public sealed class EncoderSettings
     public int? AudioChannels { get; init; }
     public int? FlacCompression { get; init; }
 
+    /// <summary>GIF: Zielgröße als Vielfaches der Original-Videodatei. Auflösung und Bildrate werden schrittweise gesenkt, bis es passt.</summary>
+    public double? GifMaxSourceRatio { get; init; }
+
     public string? VideoCodec { get; init; }
     public int? Crf { get; init; }
     public int? MaxHeight { get; init; }

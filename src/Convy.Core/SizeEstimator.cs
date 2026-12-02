@@ -25,7 +25,7 @@ public static class SizeEstimator
         if (duration is null or <= 0) return null;
         var sec = duration.Value;
 
-        if (formatId == "mp3" || formatId == "ogg" || formatId == "m4a" || formatId == "aac")
+        if (formatId == "mp3" || formatId == "ogg" || formatId == "m4a" || formatId == "aac" || formatId == "opus")
         {
             var kbps = s.AudioBitrateKbps ?? 192;
             var bytes = (long)(kbps * 1000.0 / 8.0 * sec) + 1024;
@@ -76,6 +76,13 @@ public static class SizeEstimator
             var frames = fps * sec;
             var min = (long)(pixels * frames * bppMin);
             var max = (long)(pixels * frames * bppMax);
+            if (s.GifMaxSourceRatio is double ratio && info?.FileSize > 0)
+            {
+                // Obergrenze ist das Budget relativ zum Video; Auflösung/Bildrate werden beim Umwandeln dafür angepasst.
+                var cap = (long)(info.FileSize * ratio);
+                max = Math.Min(max, cap);
+                min = Math.Min(min, (long)(cap * 0.5));
+            }
             return new SizeEstimate(Math.Max(4096, min), Math.Max(min + 4096, max));
         }
 
@@ -95,6 +102,8 @@ public static class SizeEstimator
         var fpsFactor = Math.Clamp(fps / 30.0, 0.25, 2.5);
         double hd1080Bps;
         var vp9 = string.Equals(codec, "libvpx-vp9", StringComparison.OrdinalIgnoreCase);
+        var hevc = string.Equals(codec, "libx265", StringComparison.OrdinalIgnoreCase);
+        if (hevc) crf -= 5; // x265 erreicht bei etwa 5 höherem CRF dieselbe Qualität
         if (vp9)
         {
             hd1080Bps = crf switch
@@ -117,7 +126,7 @@ public static class SizeEstimator
                 _ => 1_100_000
             };
         }
-        return hd1080Bps * pixelFactor * fpsFactor;
+        return hd1080Bps * pixelFactor * fpsFactor * (hevc ? 0.7 : 1.0);
     }
 
     static SizeEstimate? EstimateFrame(string formatId, EncoderSettings s, MediaInfo? info)

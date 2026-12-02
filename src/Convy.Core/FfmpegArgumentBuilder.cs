@@ -5,7 +5,7 @@ public sealed record FfmpegJob(IReadOnlyList<string> Arguments, string OutputPat
 /// <summary>Baut echte ffmpeg-Aufrufe. Führt nichts aus und erfindet keine Parameter.</summary>
 public static class FfmpegArgumentBuilder
 {
-    public static FfmpegJob Build(string inputPath, string outputPath, ConversionProfile profile, OutputFormat format, MediaInfo? info, double? frameAt = null)
+    public static FfmpegJob Build(string inputPath, string outputPath, ConversionProfile profile, OutputFormat format, MediaInfo? info, double? frameAt = null, int? gifHeight = null, int? gifFps = null)
     {
         var s = profile.Settings;
         var args = new List<string> { "-hide_banner", "-nostats", "-progress", "pipe:1", "-y" };
@@ -37,11 +37,12 @@ public static class FfmpegArgumentBuilder
 
         if (format.Id == "gif")
         {
-            var fps = s.Fps ?? 15;
-            var maxH = s.MaxHeight ?? 720;
+            var fps = gifFps ?? s.Fps ?? 15;
+            var maxH = gifHeight ?? s.MaxHeight ?? 720;
+            var colors = maxH <= 360 ? 128 : 256;
             var scale = $"fps={fps},scale=-2:'min({maxH},ih)':flags=lanczos";
             args.AddRange([
-                "-vf", $"{scale},split[s0][s1];[s0]palettegen=max_colors=256[p];[s1][p]paletteuse=dither=bayer",
+                "-vf", $"{scale},split[s0][s1];[s0]palettegen=max_colors={colors}:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle",
                 "-an",
                 outputPath
             ]);
@@ -71,7 +72,9 @@ public static class FfmpegArgumentBuilder
         }
         else args.Add("-an");
 
-        if (format.Id == "mp4")
+        if (string.Equals(codec, "libx265", StringComparison.OrdinalIgnoreCase))
+            args.AddRange(["-tag:v", "hvc1"]);
+        if (format.Id is "mp4" or "hevc")
             args.AddRange(["-movflags", "+faststart"]);
 
         args.Add(outputPath);
@@ -84,6 +87,7 @@ public static class FfmpegArgumentBuilder
         {
             args.AddRange(["-c:a", s.AudioCodec ?? "libmp3lame"]);
             if (s.AudioBitrateKbps is int br) args.AddRange(["-b:a", br + "k"]);
+            if (s.AudioChannels is int mch) args.AddRange(["-ac", mch.ToString()]);
             return;
         }
         if (format.Id == "wav")
@@ -104,6 +108,8 @@ public static class FfmpegArgumentBuilder
             return;
         }
         args.AddRange(["-c:a", s.AudioCodec ?? "copy"]);
+        if (s.AudioBitrateKbps is int kbps) args.AddRange(["-b:a", kbps + "k"]);
+        if (s.AudioChannels is int channels) args.AddRange(["-ac", channels.ToString()]);
     }
 
     static double FrameTimestamp(double? requested, MediaInfo? info)

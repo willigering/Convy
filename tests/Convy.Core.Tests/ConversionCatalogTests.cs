@@ -3,10 +3,10 @@
 public class ConversionCatalogTests
 {
     [Fact]
-    public void Audio_aus_video_hat_mp3_wav()
+    public void Audio_aus_video_hat_mp3_m4a_opus()
     {
         var ids = ConversionCatalog.FormatsFor(MediaFamily.Video, CategoryKind.Audio).Select(f => f.Id).ToArray();
-        Assert.Equal(["mp3", "wav"], ids);
+        Assert.Equal(["mp3", "m4a", "opus"], ids);
     }
 
     [Fact]

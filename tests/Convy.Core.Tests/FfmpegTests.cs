@@ -29,21 +29,12 @@ public class FfmpegTests
     }
 
     [Fact]
-    public void Mp3_hohe_qualitaet_nutzt_lame_320k()
+    public void Mp3_hohe_qualitaet_nutzt_lame_160k()
     {
         var args = Args("mp3", "high", MediaFamily.Audio, CategoryKind.Audio, "a.wav", "a.mp3");
         Assert.Contains("-vn", args);
         HasPair(args, "-c:a", "libmp3lame");
-        HasPair(args, "-b:a", "320k");
-    }
-
-    [Fact]
-    public void Wav_kleine_datei_ist_16bit_44100()
-    {
-        var args = Args("wav", "small", MediaFamily.Audio, CategoryKind.Audio, "a.mp3", "a.wav");
-        HasPair(args, "-c:a", "pcm_s16le");
-        HasPair(args, "-ar", "44100");
-        HasPair(args, "-ac", "2");
+        HasPair(args, "-b:a", "160k");
     }
 
     [Fact]

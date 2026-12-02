@@ -138,7 +138,37 @@ internal sealed class ConversionService
 
         var tools = LocateFfmpeg() ?? throw new InvalidOperationException("FFmpeg wurde nicht gefunden.");
         var info = await Task.Run(() => Probe(plan.SourcePath), cancellationToken).ConfigureAwait(false);
-        var job = FfmpegArgumentBuilder.Build(plan.SourcePath, plan.OutputPath, plan.Profile, plan.Format, info, plan.FrameAtSeconds);
+        if (plan.Format.Id == "gif" && plan.Profile.Settings.GifMaxSourceRatio is double ratio && info is { FileSize: > 0 })
+            return await ConvertGifWithinBudgetAsync(plan, tools, info, ratio, progress, cancellationToken).ConfigureAwait(false);
+        return await RunFfmpegAsync(plan, tools, info, null, null, progress, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>GIF wird so lange mit weniger Auflösung/Bildrate neu erzeugt, bis es im Größenbudget zum Video liegt.</summary>
+    async Task<string> ConvertGifWithinBudgetAsync(ConversionPlan plan, FfmpegPaths tools, MediaInfo info, double ratio, IProgress<ConversionProgress> progress, CancellationToken ct)
+    {
+        var limit = (long)(info.FileSize * ratio);
+        var s = plan.Profile.Settings;
+        var height = Math.Min(s.MaxHeight ?? 720, info.Height ?? int.MaxValue);
+        double fps = Math.Min(s.Fps ?? 15, info.Fps ?? 30);
+        string status = "";
+        for (var attempt = 1; attempt <= 5; attempt++)
+        {
+            status = await RunFfmpegAsync(plan, tools, info, height, (int)Math.Round(fps), progress, ct).ConfigureAwait(false);
+            var size = new FileInfo(plan.OutputPath).Length;
+            Log.Info($"GIF Versuch {attempt}: {size} Bytes bei {height}p/{fps:0} fps (Ziel höchstens {limit}).");
+            if (size <= limit || (height <= 160 && fps <= 5)) break;
+            // Größe wächst etwa mit Höhe² × Bildrate: beides gleichmäßig senken.
+            var k = Math.Pow(limit / (double)size * 0.9, 1.0 / 3.0);
+            height = Math.Max(160, (int)(height * k) / 2 * 2);
+            fps = Math.Max(5, fps * k);
+        }
+        var final = new FileInfo(plan.OutputPath).Length;
+        return $"Fertig – {SizeFormatter.FormatBytes(final)} ({final * 100.0 / Math.Max(1, info.FileSize):0} % des Videos)";
+    }
+
+    async Task<string> RunFfmpegAsync(ConversionPlan plan, FfmpegPaths tools, MediaInfo? info, int? gifHeight, int? gifFps, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
+    {
+        var job = FfmpegArgumentBuilder.Build(plan.SourcePath, plan.OutputPath, plan.Profile, plan.Format, info, plan.FrameAtSeconds, gifHeight, gifFps);
         var parser = new FfmpegProgressParser(info?.Duration);
 
         var psi = new ProcessStartInfo
