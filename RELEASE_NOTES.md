@@ -1,3 +1,9 @@
+## Convy 0.6.0
+
+- PDF-Unterstützung: PDF halten oder per Rechtsklick "Mit Convy umwandeln" und dann Bild (PNG/JPG, mehrere Seiten landen in einem Ordner), Text, HTML (bearbeitbar), Word (.docx) oder "PDF verkleinern".
+- Beim ersten PDF fragt Convy, ob das kleine Werkzeug Poppler (ca. 30 MB) geladen werden soll.
+- Grenzen: HTML und Word enthalten nur den Text ohne Layout und Bilder; gescannte PDFs brauchen Texterkennung (noch nicht enthalten); "PDF verkleinern" wandelt Seiten in Bilder um, der Text ist danach nicht mehr markierbar.
+
 ## Convy 0.5.1
 
 - GIF hat jetzt eine Größenobergrenze relativ zum Video: Beste Qualität höchstens 110 %, Ausgewogen ca. 60 %, Klein ca. 30 %. Auflösung und Bildrate werden dafür automatisch gesenkt.
