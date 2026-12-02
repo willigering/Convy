@@ -58,6 +58,9 @@ public class MenuPathTests
                 }
             }
         }
-        Assert.True(problems.Count == 0, $"{problems.Count} Probleme:\n" + string.Join("\n", problems.Take(25)));
+        var summary = problems
+            .GroupBy(p => { var head = p[..p.IndexOf(" @", StringComparison.Ordinal)]; var kind = p.Contains("springt") ? "springt" : "streift"; return head + " " + kind; })
+            .Select(g => $"{g.Key}: {g.Count()}x, z. B. {g.First()}");
+        Assert.True(problems.Count == 0, $"{problems.Count} Probleme:\n" + string.Join("\n", summary));
     }
 }
