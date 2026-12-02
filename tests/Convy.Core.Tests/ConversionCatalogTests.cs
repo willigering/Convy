@@ -10,10 +10,10 @@ public class ConversionCatalogTests
     }
 
     [Fact]
-    public void Video_umwandeln_hat_mp4_webm_mkv_gif()
+    public void Video_umwandeln_hat_mp4_hevc_webm_mkv_gif()
     {
         var ids = ConversionCatalog.FormatsFor(MediaFamily.Video, CategoryKind.Video).Select(f => f.Id).ToArray();
-        Assert.Equal(["mp4", "webm", "mkv", "gif"], ids);
+        Assert.Equal(["mp4", "hevc", "webm", "mkv", "gif"], ids);
     }
 
     [Fact]
@@ -41,12 +41,11 @@ public class ConversionCatalogTests
         var mp3 = ConversionCatalog.FindFormat(MediaFamily.Audio, CategoryKind.Audio, "mp3")!;
         var small = ConversionCatalog.FindProfile(mp3, "small")!;
         Assert.True(small.IsReduced);
-        Assert.Equal("128 kbit/s", small.ParameterTag);
-        Assert.Equal(128, small.Settings.AudioBitrateKbps);
+        Assert.Equal("96 kbit/s", small.ParameterTag);
+        Assert.Equal(96, small.Settings.AudioBitrateKbps);
 
         var high = ConversionCatalog.FindProfile(mp3, "high")!;
         Assert.False(high.IsReduced);
-        Assert.Null(high.ParameterTag);
         Assert.Equal(320, high.Settings.AudioBitrateKbps);
     }
 

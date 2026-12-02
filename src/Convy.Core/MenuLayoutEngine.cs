@@ -94,7 +94,7 @@ public static class MenuLayoutEngine
                     var formatTile = formats.FirstOrDefault(f => f.Id == request.OpenFormatId);
                     if (formatTile.Id is not null)
                     {
-                        var stack = PlaceProfiles(formatTile.Bounds, work, center, profileIds, request.HoveredProfileId, true, formatDir ?? ExpandDirection.Right, categories.Select(c => c.Bounds));
+                        var stack = PlaceProfiles(formatTile.Bounds, work, center, profileIds, request.HoveredProfileId, true, formatDir ?? ExpandDirection.Right, categories.Select(c => c.Bounds).Concat(formats.Where(f => f.Id != request.OpenFormatId).Select(f => f.Bounds)));
                         profiles = stack.Tiles;
                         connector = stack.Connector;
                         // Platz für die Größenschätzung ist immer eingeplant, damit nichts springt, wenn sie erscheint.

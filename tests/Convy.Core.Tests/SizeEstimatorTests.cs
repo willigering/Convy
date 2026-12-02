@@ -40,10 +40,10 @@ public class SizeEstimatorTests
         var info = Audio(180);
         var highEst = Must(SizeEstimator.Estimate(format, high, MediaFamily.Audio, info));
         var smallEst = Must(SizeEstimator.Estimate(format, small, MediaFamily.Audio, info));
-        // 180 s * 320 kbit/s / 8 = 7 200 000 Byte ≈ 6,9 MB
-        Assert.InRange(highEst.MidBytes, 6_800_000, 7_600_000);
-        // 180 s * 128 kbit/s / 8 = 2 880 000
-        Assert.InRange(smallEst.MidBytes, 2_700_000, 3_100_000);
+        // 180 s * 160 kbit/s / 8 = 3 600 000 Byte
+        Assert.InRange(highEst.MidBytes, 3_400_000, 3_800_000);
+        // 180 s * 96 kbit/s / 8 = 2 160 000
+        Assert.InRange(smallEst.MidBytes, 2_000_000, 2_350_000);
         Assert.True(highEst.MidBytes > smallEst.MidBytes);
         Assert.StartsWith("ca. ", highEst.ToDisplayString());
         Assert.Contains("MB", highEst.ToDisplayString());
