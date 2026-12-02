@@ -51,9 +51,10 @@ public class MenuPathTests
                 {
                     var t = i / (double)steps;
                     var hit = plain.HitTest(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
-                    var ok = hit.Kind is HoverTargetKind.Profile or HoverTargetKind.Bridge
+                    // Kurz ins Leere ist wegen der Schonfrist erlaubt; eine andere Kachel zu streifen wechselt dagegen sofort.
+                    var ok = hit.Kind is HoverTargetKind.Profile or HoverTargetKind.Bridge or HoverTargetKind.None
                              || (hit.Kind == HoverTargetKind.Format && hit.Id == fmt.Id);
-                    if (!ok) { problems.Add($"{tag}: Weg zu {prof.Id} bricht ab bei {hit.Kind}/{hit.Id}"); break; }
+                    if (!ok) { problems.Add($"{tag}: Weg zu {prof.Id} streift {hit.Kind}/{hit.Id}"); break; }
                 }
             }
         }
