@@ -1,4 +1,4 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using System.Net;
 using System.Text;
 
@@ -44,10 +44,10 @@ public static class DocumentWriters
         var sb = new StringBuilder();
         sb.AppendLine("<!DOCTYPE html>");
         sb.AppendLine("<html lang=\"de\"><head><meta charset=\"utf-8\">");
-        sb.AppendLine("<title>" + WebUtility.HtmlEncode(title) + "</title>");
+        sb.AppendLine("<title>" + Esc(title) + "</title>");
         sb.AppendLine("<style>body{font-family:Segoe UI,Arial,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem;line-height:1.6;color:#1b1f23}p{margin:0 0 1em}</style>");
         sb.AppendLine("</head><body contenteditable=\"true\">");
-        foreach (var p in paragraphs) sb.AppendLine("<p>" + WebUtility.HtmlEncode(p) + "</p>");
+        foreach (var p in paragraphs) sb.AppendLine("<p>" + Esc(p) + "</p>");
         sb.AppendLine("</body></html>");
         return sb.ToString();
     }
@@ -62,10 +62,12 @@ public static class DocumentWriters
             "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/></Relationships>");
         var body = new StringBuilder();
         foreach (var p in paragraphs)
-            body.Append("<w:p><w:r><w:t xml:space=\"preserve\">").Append(WebUtility.HtmlEncode(p).Replace("&#39;", "&apos;")).Append("</w:t></w:r></w:p>");
+            body.Append("<w:p><w:r><w:t xml:space=\"preserve\">").Append(Esc(p)).Append("</w:t></w:r></w:p>");
         Add(zip, "word/document.xml",
             "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>" + body + "</w:body></w:document>");
     }
+
+    static string Esc(string t) => t.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
 
     static void Add(ZipArchive zip, string name, string content)
     {
