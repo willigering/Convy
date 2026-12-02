@@ -71,7 +71,7 @@ internal static class InteractionSelfTest
                 settingsWindow.UpdateLayout();
             }
             var notification = Descendants(settingsWindow).OfType<CheckBox>()
-                .Single(c => (c.Content as TextBlock)?.Text == "Benachrichtigung nach Abschluss");
+                .Single(c => (c.Content as TextBlock)?.Text == "Kurzer Ton nach Abschluss");
             notification.IsChecked = false;
             Require(!SettingsStore.Load(directory).NotifyWhenDone, "Schalter wurde nicht gespeichert.");
             settingsWindow.Close();
